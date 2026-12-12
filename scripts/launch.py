@@ -22,7 +22,8 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PRESET = ROOT / "config" / "models.ini"
+# RECAST_CONFIG (or --config) selects another preset, e.g. config/models-colab.ini for one GPU.
+PRESET = Path(os.environ["RECAST_CONFIG"]).resolve() if os.environ.get("RECAST_CONFIG") else ROOT / "config" / "models.ini"
 CACHE = ROOT / ".runtime" / "model-cache"
 SESSION = ROOT / ".runtime" / "app-session.json"
 IS_WINDOWS = os.name == "nt"
@@ -265,11 +266,16 @@ def main() -> int:
         if name != "stop":
             p.add_argument("--server-path", help="path to llama-server (default: $RECAST_LLAMA_SERVER, then PATH)")
             p.add_argument("--router-port", type=int, default=8017)
+            p.add_argument("--config", type=Path, help="model preset (default: $RECAST_CONFIG, then config/models.ini)")
         if name == "router":
             p.add_argument("--validate-only", action="store_true", help="check paths without loading weights")
         if name == "start":
             p.add_argument("--port", type=int, default=8020, help="web app port")
     args = parser.parse_args()
+    if getattr(args, "config", None):
+        global PRESET
+        PRESET = args.config.resolve()
+        os.environ["RECAST_CONFIG"] = str(PRESET)  # The app and CLI read the same preset.
     try:
         return args.handler(args)
     except LaunchError as exc:

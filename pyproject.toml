@@ -16,7 +16,7 @@ recast = "recast.cli:main"
 packages = ["recast"]
 
 [tool.setuptools.package-data]
-recast = ["static/*", "prompts/*.txt"]
+recast = ["static/*", "prompts/*.txt", "prompts/id/*.txt"]
 
 [tool.setuptools.data-files]
 "share/recast/config" = ["config/models.ini"]

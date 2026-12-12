@@ -8,7 +8,7 @@ import re
 
 from .contracts import STYLE_SCHEMA, REWRITE_SCHEMA, VERIFY_SCHEMA, validate_profile
 from .llm import Cancelled, LocalModel, ModelError
-from .protection import ProtectedDocument, qualification_findings
+from .protection import ProtectedDocument, phrase_findings, qualification_findings
 
 PROMPTS = Path(__file__).parent / "prompts"
 PROMPT_VERSION = "recast-0.1"
@@ -29,20 +29,78 @@ def exclusive(function):
     return run
 
 
-def prompt(name):
-    return (PROMPTS / (name + ".txt")).read_text(encoding="utf-8")
+LANGUAGES = {"en": "English", "id": "Bahasa Indonesia"}
+
+
+def prompt(name, language="en"):
+    """Prompts for a language live in prompts/<language>/; English prompts are the fallback."""
+    localized = PROMPTS / language / (name + ".txt")
+    return (localized if language != "en" and localized.is_file() else PROMPTS / (name + ".txt")).read_text(encoding="utf-8")
+
+
+def avoid_phrases(language="en"):
+    """Stock AI phrases for a language (prompts/<language>/ai_phrases.txt), one per line, # for comments."""
+    path = PROMPTS / language / "ai_phrases.txt"
+    if not path.is_file():
+        return []
+    lines = (line.strip() for line in path.read_text(encoding="utf-8").splitlines())
+    return list(dict.fromkeys(line for line in lines if line and not line.startswith("#")))
+
+
+def _looks_like_prose(paragraph):
+    """Skip headings, list fragments, and bibliography entries, which say little about writing style."""
+    words = paragraph.split()
+    if len(words) < 12:
+        return False
+    if re.search(r"(?i)\bdoi\b|https?://|\bet al\.?", paragraph) and len(re.findall(r"\b(?:19|20)\d{2}\b", paragraph)) >= 1 and re.match(r"^\s*(?:\[?\d+[\].]|[A-Z][\w'-]+,\s)", paragraph):
+        return False
+    return True
+
+
+def _pieces(text):
+    paragraphs = [p.strip() for p in re.split(r"\n\s*\n", text) if p.strip()]
+    prose = [p for p in paragraphs if _looks_like_prose(p)]
+    chosen = prose if prose else paragraphs
+    return [paragraph[pos:pos + 750] for paragraph in chosen for pos in range(0, len(paragraph), 750)]
+
+
+def _spread(items, count):
+    if len(items) <= count:
+        return list(items)
+    if count == 1:
+        return [items[len(items) // 2]]
+    return [items[round(i * (len(items) - 1) / (count - 1))] for i in range(count)]
 
 
 def samples(text, maximum=8):
-    pieces = []
-    for paragraph in re.split(r"\n\s*\n", text):
-        paragraph = paragraph.strip()
-        if paragraph:
-            pieces.extend(paragraph[pos:pos + 750] for pos in range(0, len(paragraph), 750))
-    if len(pieces) <= maximum:
-        return pieces
-    indexes = [round(i * (len(pieces) - 1) / (maximum - 1)) for i in range(maximum)]
-    return [pieces[index] for index in indexes]
+    """Choose up to `maximum` excerpts spread across the reference.
+
+    A combined multi-file reference (documents separated by a form feed) gets excerpts from
+    as many different documents as possible, so one long thesis does not drown out articles.
+    """
+    documents = [part for part in text.split("\f") if part.strip()]
+    if len(documents) <= 1:
+        return _spread(_pieces(text), maximum)
+    per_document = [_pieces(document) for document in documents]
+    per_document = [pieces for pieces in per_document if pieces]
+    if len(per_document) > maximum:
+        per_document = _spread(per_document, maximum)
+    quotas = [maximum // len(per_document)] * len(per_document)
+    for index in range(maximum - sum(quotas)):
+        quotas[index] += 1
+    chosen, spare = [], 0
+    for pieces, quota in zip(per_document, quotas):
+        taken = _spread(pieces, min(quota, len(pieces)))
+        spare += quota - len(taken)
+        chosen.append((pieces, taken))
+    if spare:  # Give unused slots to documents that have more material.
+        for pieces, taken in chosen:
+            if not spare:
+                break
+            extra = [piece for piece in pieces if piece not in taken][:spare]
+            taken.extend(extra)
+            spare -= len(extra)
+    return [piece for pieces, taken in chosen for piece in pieces if piece in taken]
 
 
 class Pipeline:
@@ -51,6 +109,8 @@ class Pipeline:
         self.job = store.get(job_id)
         self.model = client or LocalModel(self.job["model"])
         self.progress = progress or (lambda message: None)
+        self.language = self.job.get("language", "en")
+        self.phrases = avoid_phrases(self.language)
 
     def update(self, **changes):
         self.job = self.store.update(self.job_id, **changes)
@@ -61,7 +121,7 @@ class Pipeline:
     def analyze(self):
         self.update(status="analyzing", stage="Reading the reference's writing style…", error=None)
         excerpts = samples(self.job["reference"]["text"])
-        profile = self.model.complete(prompt("style"), {"reference_samples": excerpts}, STYLE_SCHEMA, "style", max_tokens=2048)
+        profile = self.model.complete(prompt("style", self.language), {"reference_samples": excerpts}, STYLE_SCHEMA, "style", max_tokens=2048)
         validate_profile(profile)
         warnings = list(self.job["warnings"])
         joined = "\n".join(excerpts)
@@ -93,6 +153,8 @@ class Pipeline:
         source = {block.id: protected.restore(block.text) for block in blocks}
         source_views = {block.id: protected.semantic_view(block.text) for block in blocks}
         data = {"source_blocks": [{"id": block.id, "text": block.text} for block in blocks], "style_profile": profile, "style_examples": examples, "style_strength": self.job["strength"]}
+        if self.phrases:
+            data["phrases_to_avoid"] = self.phrases
         previous_findings, candidate, claims = [], {}, []
         for attempt in range(repairs + 1):
             self.model.check_cancelled()
@@ -100,7 +162,7 @@ class Pipeline:
                 if previous_findings:
                     data["repair_findings"] = previous_findings
                     data["previous_attempt"] = candidate
-                result = self.model.complete(prompt("rewrite"), data, REWRITE_SCHEMA, "rewrite", temperature=0.5, max_tokens=4096)
+                result = self.model.complete(prompt("rewrite", self.language), data, REWRITE_SCHEMA, "rewrite", temperature=0.5, max_tokens=4096)
                 if [item["id"] for item in result["blocks"]] != expected:
                     raise ModelError("The rewrite changed block IDs, ordering, or coverage.")
                 candidate = {item["id"]: item["text"] for item in result["blocks"]}
@@ -116,7 +178,7 @@ class Pipeline:
                     continue
                 restored = {key: protected.restore(text) for key, text in candidate.items()}
                 output_views = {key: protected.semantic_view(text) for key, text in candidate.items()}
-                verification = self.model.complete(prompt("verify"), {"blocks": [{"block_id": key, "source": source_views[key], "output": output_views[key]} for key in expected]}, VERIFY_SCHEMA, "verify", max_tokens=3072)
+                verification = self.model.complete(prompt("verify", self.language), {"blocks": [{"block_id": key, "source": source_views[key], "output": output_views[key]} for key in expected]}, VERIFY_SCHEMA, "verify", max_tokens=3072)
                 self.store.save(self.job_id, f"review-{expected[0]}-{attempt}.json", {"source": source, "candidate": restored, "verification": verification})
                 claims = verification["claims"]
                 if any(claim["block_id"] not in expected for claim in claims):
@@ -135,7 +197,8 @@ class Pipeline:
                         # a material error. Surface uncertainty with exact context.
                         finding.update(severity="warning", evidence_unverified=True, source_excerpt=source[key], output_excerpt=restored[key], explanation="The verifier could not anchor its quotation to exact evidence. Review this section. Its concern was: " + finding["explanation"])
                 for key in expected:
-                    findings.extend(qualification_findings(source[key], restored[key], key))
+                    findings.extend(qualification_findings(source[key], restored[key], key, self.language))
+                    findings.extend(phrase_findings(protected.semantic_view(candidate[key]), self.phrases, key))
                 if not findings:
                     return {"replacements": candidate, "claims": claims, "findings": [], "attempts": attempt + 1}
                 previous_findings = findings
@@ -177,7 +240,7 @@ class Pipeline:
             examples = samples(self.job["reference"]["text"], 8)
         else:
             profile_for_model = profile
-        key_data = {"source": self.job["source"]["sha256"], "reference": self.job["reference"]["sha256"], "profile": profile, "model": self.job["model"], "model_fingerprint": self.model.fingerprint, "engine_fingerprint": ENGINE_FINGERPRINT, "strength": self.job["strength"], "mode": self.job["mode"], "repairs": repairs, "prompts": [prompt(name) for name in ["style", "rewrite", "verify"]], "version": PROMPT_VERSION}
+        key_data = {"source": self.job["source"]["sha256"], "reference": self.job["reference"]["sha256"], "profile": profile, "model": self.job["model"], "model_fingerprint": self.model.fingerprint, "engine_fingerprint": ENGINE_FINGERPRINT, "strength": self.job["strength"], "mode": self.job["mode"], "repairs": repairs, "prompts": [prompt(name, self.language) for name in ["style", "rewrite", "verify"]], "language": self.language, "avoid_phrases": self.phrases, "version": PROMPT_VERSION}
         run_key = hashlib.sha256(json.dumps(key_data, sort_keys=True).encode()).hexdigest()
         checkpoint = self.store.load(self.job_id, "checkpoint.json", {})
         completed = checkpoint.get("sections", {}) if checkpoint.get("key") == run_key else {}
@@ -205,7 +268,7 @@ class Pipeline:
         extension = ".tex" if self.job["source"]["format"] == "latex" else ".md" if self.job["source"]["format"] == "markdown" else ".txt"
         output_name = "recast" + extension
         (self.store.folder(self.job_id) / output_name).write_bytes(output.encode("utf-8"))
-        report = {"prompt_version": PROMPT_VERSION, "engine_fingerprint": ENGINE_FINGERPRINT, "run_key": run_key, "model": self.job["model"], "model_fingerprint": self.model.fingerprint, "mode": self.job["mode"], "sections": len(sections), "changed_blocks": changed_blocks, "protected_spans": len(protected.protected), "claims": claims, "findings": findings, "warnings": self.job["warnings"], "calls": self.job.get("analysis_calls", []) + self.model.calls[call_start:], "verification": "Automated review support; content preservation is not guaranteed.", "block_mapping": [{"id": block.id, "source": protected.restore(block.text), "output": protected.restore(replacements.get(block.id, block.text)), "editable": block.editable} for block in protected.blocks]}
+        report = {"prompt_version": PROMPT_VERSION, "language": self.language, "engine_fingerprint": ENGINE_FINGERPRINT, "run_key": run_key, "model": self.job["model"], "model_fingerprint": self.model.fingerprint, "mode": self.job["mode"], "sections": len(sections), "changed_blocks": changed_blocks, "protected_spans": len(protected.protected), "claims": claims, "findings": findings, "warnings": self.job["warnings"], "calls": self.job.get("analysis_calls", []) + self.model.calls[call_start:], "verification": "Automated review support; content preservation is not guaranteed.", "block_mapping": [{"id": block.id, "source": protected.restore(block.text), "output": protected.restore(replacements.get(block.id, block.text)), "editable": block.editable} for block in protected.blocks]}
         self.store.save(self.job_id, "report.json", report)
         status = "needs_review" if findings else "completed"
         self.update(status=status, stage="Rewrite ready. Review the findings." if status == "needs_review" else "Rewrite and automated checks complete.", output_name=output_name, report=report, progress=100)

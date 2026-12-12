@@ -155,3 +155,72 @@ def read_path(path: Path, role: str) -> Document:
     if path.stat().st_size > limit:
         raise DocumentError(f"{path.name} exceeds the {role} upload limit.")
     return read_document(path.name, path.read_bytes(), role)
+
+
+# ---------------------------------------------------------------- multi-file style references
+
+DOCUMENT_SEPARATOR = "\n\n\f\n\n"  # Form feed marks a document boundary inside a combined reference.
+MAX_CORPUS_FILES = 300
+
+
+@dataclass
+class Corpus:
+    text: str
+    used: list[str] = field(default_factory=list)
+    skipped: list[tuple[str, str]] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
+
+    def to_bytes(self) -> bytes:
+        return self.text.encode("utf-8")
+
+
+def reference_files(paths) -> list[Path]:
+    """Expand files and folders (recursively) into supported reference files, in a stable order."""
+    found: list[Path] = []
+    for path in paths:
+        path = Path(path)
+        if path.is_dir():
+            for item in sorted(path.rglob("*")):
+                if item.is_file() and item.suffix.lower() in REFERENCE_EXTENSIONS and not any(part.startswith((".", "~$")) for part in item.relative_to(path).parts):
+                    found.append(item)
+        elif path.is_file():
+            found.append(path)
+        else:
+            raise DocumentError(f"Reference not found: {path}")
+    unique = list(dict.fromkeys(item.resolve() for item in found))
+    if not unique:
+        raise DocumentError("No DOCX, PDF, TXT, or Markdown reference files were found.")
+    if len(unique) > MAX_CORPUS_FILES:
+        raise DocumentError(f"Use at most {MAX_CORPUS_FILES} reference files; choose your most typical writing.")
+    return unique
+
+
+def build_corpus(paths) -> Corpus:
+    """Combine many style references (e.g. coursework, articles, a thesis) into one plain-text reference.
+
+    Each document keeps its own boundary so sampling can draw evidence from every document,
+    not only from the longest one. Unreadable files are skipped and reported, not fatal.
+    """
+    corpus = Corpus("")
+    texts: list[str] = []
+    total = 0
+    for path in reference_files(paths):
+        try:
+            document = read_path(path, "reference")
+        except (DocumentError, OSError) as exc:
+            corpus.skipped.append((path.name, str(exc)))
+            continue
+        text = document.text.replace("\f", "\n\n").strip()
+        if total + len(text) > MAX_EXTRACTED_CHARS - len(DOCUMENT_SEPARATOR) * (len(texts) + 1):
+            corpus.skipped.append((path.name, "The combined reference reached the 4-million-character limit."))
+            continue
+        texts.append(text)
+        total += len(text)
+        corpus.used.append(path.name)
+        generic = ("DOCX body text", "PDF reading order")
+        corpus.warnings.extend(f"{path.name}: {warning}" for warning in document.warnings if not warning.startswith(generic))
+    if not texts:
+        detail = "; ".join(f"{name}: {reason}" for name, reason in corpus.skipped[:5])
+        raise DocumentError("None of the reference files could be read. " + detail)
+    corpus.text = DOCUMENT_SEPARATOR.join(texts)
+    return corpus

@@ -32,7 +32,11 @@ class Store:
 
     @contextmanager
     def inference_lease(self):
-        handle = (self.root.parent / ".inference.lock").open("a+b")
+        # RECAST_LOCK_DIR keeps the lock on a local disk when jobs live on a network/FUSE drive
+        # (e.g. Google Drive in Colab), where file locking may be unsupported.
+        lock_dir = Path(os.environ["RECAST_LOCK_DIR"]) if os.environ.get("RECAST_LOCK_DIR") else self.root.parent
+        lock_dir.mkdir(parents=True, exist_ok=True)
+        handle = (lock_dir / ".inference.lock").open("a+b")
         handle.seek(0, 2)
         if handle.tell() == 0:
             handle.write(b"0")
@@ -107,9 +111,11 @@ class Store:
             self.save(job_id, "job.json", job)
             return job
 
-    def create(self, source_name, source_data, reference_name, reference_data, model, strength="balanced", mode="profile"):
+    def create(self, source_name, source_data, reference_name, reference_data, model, strength="balanced", mode="profile", language="en"):
         if strength not in {"subtle", "balanced", "strong"} or mode not in {"profile", "direct"}:
             raise ValueError("Invalid style strength or rewrite mode.")
+        if language not in {"en", "id"}:
+            raise ValueError("Language must be en (English) or id (Bahasa Indonesia).")
         source = read_document(source_name, source_data, "source")
         reference = read_document(reference_name, reference_data, "reference")
         job_id = uuid.uuid4().hex
@@ -118,7 +124,7 @@ class Store:
         (folder / ("source" + Path(source.name).suffix.lower())).write_bytes(source_data)
         (folder / ("reference" + Path(reference.name).suffix.lower())).write_bytes(reference_data)
         now = time.time()
-        job = {"id": job_id, "status": "ready", "stage": "Ready to analyze the reference.", "model": model, "strength": strength, "mode": mode, "source": source.to_dict(), "reference": reference.to_dict(), "warnings": source.warnings + reference.warnings, "created_at": now, "updated_at": now, "progress": 0, "profile": None, "output_name": None, "report": None}
+        job = {"id": job_id, "status": "ready", "stage": "Ready to analyze the reference.", "model": model, "strength": strength, "mode": mode, "language": language, "source": source.to_dict(), "reference": reference.to_dict(), "warnings": source.warnings + reference.warnings, "created_at": now, "updated_at": now, "progress": 0, "profile": None, "output_name": None, "report": None}
         self.save(job_id, "job.json", job)
         return job
 

@@ -265,13 +265,36 @@ class ProtectedDocument:
         return self.restore("".join(pieces))
 
 
-def qualification_findings(source: str, output: str, block_id: str) -> list[dict]:
+HEDGES = {
+    "en": r"\b(?:may|might|could|appears?|seems?|possibly|possible|potentially|preliminary|suggests?|estimated?|approximately)\b",
+    "id": r"\b(?:mungkin|kemungkinan|tampaknya|sepertinya|barangkali|agaknya|diduga|dugaan|diperkirakan|perkiraan|kira-kira|sekitar|cenderung|berpotensi|pendahuluan)\b",
+}
+NEGATIONS = {
+    "en": r"\b(?:not|never|cannot|no)\b|n['’]t\b",
+    "id": r"\b(?:tidak|tak|bukan|belum|jangan|tiada)\b",
+}
+
+
+def qualification_findings(source: str, output: str, block_id: str, language: str = "en") -> list[dict]:
     findings = []
-    uncertain = r"\b(?:may|might|could|appears?|seems?|possibly|possible|potentially|preliminary|suggests?|estimated?|approximately)\b"
-    negative = r"\b(?:not|never|cannot|no)\b|n['’]t\b"
+    uncertain = HEDGES.get(language, HEDGES["en"])
+    negative = NEGATIONS.get(language, NEGATIONS["en"])
     for pattern, label in [(uncertain, "qualification"), (negative, "negation")]:
         before = len(re.findall(pattern, source, re.I))
         after = len(re.findall(pattern, output, re.I))
         if (label == "qualification" and before > 0 and after == 0) or (label == "negation" and before != after):
             findings.append({"block_id": block_id, "type": label, "severity": "warning", "explanation": f"A deterministic {label} check found a possible change; review the meaning.", "source_excerpt": source, "output_excerpt": output})
     return findings
+
+
+def phrase_findings(output: str, phrases: list[str], block_id: str) -> list[dict]:
+    """Flag stock AI phrases that remain in a rewrite. A warning asks for review; it never blocks the output."""
+    found = []
+    for phrase in phrases:
+        pattern = r"(?<!\w)" + r"\s+".join(re.escape(word) for word in phrase.split()) + r"(?!\w)"
+        match = re.search(pattern, output, re.I)
+        if match:
+            found.append(match.group(0))
+    if not found:
+        return []
+    return [{"block_id": block_id, "type": "ai_phrase", "severity": "warning", "explanation": "Frasa khas tulisan AI masih ada: " + "; ".join(f"“{item}”" for item in found) + ". Ganti dengan ungkapan yang wajar sesuai gaya rujukan tanpa mengubah makna.", "source_excerpt": "", "output_excerpt": found[0]}]

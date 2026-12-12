@@ -171,7 +171,7 @@ def handler_for(store, jobs):
                     if model not in configured_models():
                         raise ValueError("Choose a configured model.")
                     source, reference = body["source"], body["reference"]
-                    job = store.create(source["name"], base64.b64decode(source["data"], validate=True), reference["name"], base64.b64decode(reference["data"], validate=True), model, body.get("strength", "balanced"))
+                    job = store.create(source["name"], base64.b64decode(source["data"], validate=True), reference["name"], base64.b64decode(reference["data"], validate=True), model, body.get("strength", "balanced"), language=body.get("language", "en"))
                     try:
                         jobs.submit(job["id"], "analyze")
                     except Exception:

@@ -36,15 +36,34 @@ def configured_models() -> dict[str, dict]:
         raise ModelError("Model preset not found. Run from the Recast checkout or set RECAST_CONFIG to models.ini.")
     # llama.cpp permits a top-level version key before its first INI section.
     config.read_string("[DEFAULT]\n" + config_path.read_text(encoding="utf-8"))
-    labels = {"recast-fast": "Qwen 3.5 · 4B", "recast-default": "Qwen 3.5 · 9B", "recast-quality": "Qwen 3.8 · 27B", "recast-gemma": "Gemma 4 · 26B A4B", "recast-sage": "Sage A1.5 · 35B A3B"}
+    labels = {"recast-fast": "Qwen 3.5 · 4B", "recast-default": "Qwen 3.5 · 9B", "recast-quality": "Qwen 3.8 · 27B", "recast-gemma": "Gemma 4 · 26B A4B", "recast-sage": "Sage A1.5 · 35B A3B",
+              "recast-apertus": "SEA-LION v4 · Apertus 8B", "recast-sealion27": "SEA-LION v4 · Gemma 3 27B", "recast-sahabat": "Sahabat-AI v1 · Llama 3 8B"}
+    if config_path.name != "models.ini":
+        labels["recast-default"] = "SEA-LION v3 · Llama 3.1 8B" if "SEA-LION-v3-8B" in config.get("recast-default", "model", fallback="") else "Default"
+
+    def setting(section, key, default):
+        # llama.cpp presets put shared values in a "[*]" section; a model section may override them.
+        for name in (section, "*"):
+            if config.has_section(name) and config.has_option(name, key):
+                try:
+                    return int(config.get(name, key))
+                except ValueError:
+                    break
+        return default
+
     result = {}
     for name in config.sections():
         if name == "*" or not config.has_option(name, "model"):
             continue
+        context = setting(name, "ctx-size", 16384)
+        output = setting(name, "n-predict", 4096)
         path = Path(config.get(name, "model"))
+        path = path if path.is_absolute() else ROOT / path  # Same file whatever the working directory.
         stat = path.stat() if path.is_file() else None
         fingerprint = hashlib.sha256(f"{path}:{stat.st_size if stat else 0}:{stat.st_mtime_ns if stat else 0}".encode()).hexdigest()
-        result[name] = {"id": name, "label": labels.get(name, name), "fingerprint": fingerprint}
+        # 16384 context - 4096 output - 1024 template/safety margin = the original 11,264-token prompt budget.
+        result[name] = {"id": name, "label": labels.get(name, name), "fingerprint": fingerprint,
+                        "context": context, "max_output": output, "prompt_budget": max(2048, context - output - 1024)}
     return result
 
 
@@ -58,6 +77,8 @@ class LocalModel:
             raise ModelError("Choose a model from config/models.ini.")
         self.host, self.port, self.model = parsed.hostname, parsed.port or 80, model
         self.fingerprint = models[model]["fingerprint"]
+        self.prompt_budget = models[model]["prompt_budget"]
+        self.max_output = models[model]["max_output"]
         self.cancelled = cancelled or threading.Event()
         self.active = None
         self.lock = threading.Lock()
@@ -111,8 +132,9 @@ class LocalModel:
         messages = [{"role": "system", "content": system}, {"role": "user", "content": json.dumps(data, ensure_ascii=False)}]
         started = time.monotonic()
         count = self.count_prompt(messages)
-        if count > 11264:
-            raise ModelError(f"{stage} needs {count} prompt tokens; the 11,264-token prompt budget was exceeded. Reduce the section or style profile.")
+        if count > self.prompt_budget:
+            raise ModelError(f"{stage} needs {count} prompt tokens; the {self.prompt_budget:,}-token prompt budget of {self.model} was exceeded. Reduce the section or style profile, or choose a model with a longer context.")
+        max_tokens = min(max_tokens, self.max_output)
         response = self.request("/v1/chat/completions", {
             "model": self.model, "messages": messages, "temperature": temperature,
             "max_tokens": max_tokens, "stream": False,

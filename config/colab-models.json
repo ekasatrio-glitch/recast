@@ -1,0 +1,7 @@
+{
+  "_comment": "Where the Colab notebook downloads each preset's GGUF file from (Hugging Face). 'file' must match the model path in models-colab.ini. 'pattern' is a fallback if a repository renames its files.",
+  "recast-default": {"repo": "aisingapore/llama3.1-8b-cpt-sea-lionv3-instruct-gguf", "file": "Llama-SEA-LION-v3-8B-IT-Q6_K.gguf", "pattern": "Q6_K.gguf", "size_gb": 6.6},
+  "recast-apertus": {"repo": "aisingapore/Apertus-SEA-LION-v4-8B-IT-GGUF", "file": "Apertus-SEA-LION-v4-8B-IT-Q6_K.gguf", "pattern": "Q6_K.gguf", "size_gb": 6.6},
+  "recast-sealion27": {"repo": "aisingapore/Gemma-SEA-LION-v4-27B-IT-GGUF", "file": "Gemma-SEA-LION-v4-27B-IT-Q4_K_M.gguf", "pattern": "Q4_K_M.gguf", "size_gb": 16.5},
+  "recast-sahabat": {"repo": "gmonsoon/llama3-8b-cpt-sahabatai-v1-instruct-GGUF", "file": "llama3-8b-cpt-sahabatai-v1-instruct.Q6_K.gguf", "pattern": "Q6_K.gguf", "size_gb": 6.6}
+}

@@ -45,6 +45,7 @@ def main(argv=None):
     rewrite.add_argument("--model", default="recast-default", choices=list(configured_models()))
     rewrite.add_argument("--strength", choices=["subtle", "balanced", "strong"], default="balanced")
     rewrite.add_argument("--mode", choices=["profile", "direct"], default="profile")
+    rewrite.add_argument("--language", choices=["en", "id"], default="en", help="Prompt language and checks: en (English) or id (Bahasa Indonesia)")
     rewrite.add_argument("--profile", type=Path, help="Use an edited style-profile JSON file")
     rewrite.add_argument("--repairs", type=int, choices=[0, 1, 2], default=1)
     rewrite.add_argument("--output", type=Path, required=True)
@@ -90,7 +91,7 @@ def main(argv=None):
         else:
             read_path(args.source, "source")  # Check sizes before reading file bytes.
             reference_name, reference_data = load_reference(args.reference)
-            job = store.create(args.source.name, args.source.read_bytes(), reference_name, reference_data, args.model, args.strength, args.mode)
+            job = store.create(args.source.name, args.source.read_bytes(), reference_name, reference_data, args.model, args.strength, args.mode, args.language)
             job_id = job["id"]
         expected_extensions = {"latex": {".tex", ".latex"}, "markdown": {".md", ".markdown"}, "txt": {".txt"}}[job["source"]["format"]]
         if args.output.suffix.lower() not in expected_extensions:

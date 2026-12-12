@@ -1,0 +1,48 @@
+# Frasa yang sering muncul pada tulisan AI berbahasa Indonesia.
+# Recast meminta model menghindarinya, lalu menandai hasil yang masih memakainya (sebagai peringatan, bukan kesalahan).
+# Satu frasa per baris. Baris yang diawali # diabaikan. Silakan tambah atau hapus sesuai tulisan Anda sendiri.
+memainkan peran penting
+memainkan peran yang sangat penting
+memegang peranan penting
+memegang peran kunci
+di era modern ini
+di era digital ini
+di era globalisasi ini
+seiring dengan perkembangan zaman
+tidak dapat dipungkiri
+tidak bisa dipungkiri
+perlu dicatat bahwa
+penting untuk dicatat
+penting untuk diingat
+patut dicatat bahwa
+perlu digarisbawahi
+menggarisbawahi pentingnya
+menyoroti pentingnya
+hal ini menunjukkan betapa pentingnya
+secara keseluruhan
+sebagai kesimpulan
+dengan demikian dapat disimpulkan bahwa
+menjadi semakin krusial
+sangat krusial
+lanskap
+menavigasi
+menyelami
+mengeksplorasi lebih dalam
+membuka jalan bagi
+merupakan sebuah langkah
+langkah yang signifikan dalam
+lebih dari sekadar
+memberikan wawasan berharga
+wawasan yang berharga
+dunia yang terus berkembang
+terus berkembang pesat
+landasan yang kokoh
+fondasi yang kuat
+menjadi kunci utama
+bersinergi
+paradigma baru
+transformatif
+revolusioner
+tak terbantahkan
+mari kita
+pada akhirnya

@@ -29,8 +29,8 @@ function resetJobView() {
   setBusy(false); setStep("documents");
 }
 function setBusy(busy) {
-  const lockedInputs = new Set(["analyze-button", "example-button", "source-text", "source-file", "source-format", "reference-file", "model", "strength"]);
-  for (const id of ["analyze-button", "example-button", "source-text", "source-file", "source-format", "reference-file", "model", "strength", "rewrite-button", "profile-summary", "profile-rules", "profile-avoid", "delete-button", "new-button"]) $(id).disabled = busy || (!!job && lockedInputs.has(id));
+  const lockedInputs = new Set(["analyze-button", "example-button", "source-text", "source-file", "source-format", "reference-file", "model", "strength", "language"]);
+  for (const id of ["analyze-button", "example-button", "source-text", "source-file", "source-format", "reference-file", "model", "strength", "language", "rewrite-button", "profile-summary", "profile-rules", "profile-avoid", "delete-button", "new-button"]) $(id).disabled = busy || (!!job && lockedInputs.has(id));
   $("progress-section").hidden = !busy;
 }
 function setStep(step) {
@@ -90,7 +90,7 @@ $("analyze-button").addEventListener("click", async () => {
     const bytes = new TextEncoder().encode(text);
     if (bytes.length > 4 * 1024 * 1024) throw new Error("Source text exceeds the 4 MB limit.");
     resetJobView(); setBusy(true); $("progress-label").textContent = "Extracting the documents…";
-    const created = await api("/api/jobs", { method: "POST", body: JSON.stringify({ source: { name: "source" + $("source-format").value, data: await base64(bytes) }, reference, model: $("model").value, strength: $("strength").value }) });
+    const created = await api("/api/jobs", { method: "POST", body: JSON.stringify({ source: { name: "source" + $("source-format").value, data: await base64(bytes) }, reference, model: $("model").value, strength: $("strength").value, language: $("language").value }) });
     localStorage.setItem("recast-job", created.id); await poll(created.id);
   } catch (error) { setBusy(false); showError(error.message); }
 });
@@ -168,7 +168,7 @@ function render(current) {
     $("source-name").textContent = current.source.name;
     $("source-format").value = current.source.format === "latex" ? ".tex" : current.source.format === "markdown" ? ".md" : ".txt";
     $("source-format").dispatchEvent(new Event("change"));
-    $("model").value = current.model; $("strength").value = current.strength;
+    $("model").value = current.model; $("strength").value = current.strength; $("language").value = current.language || "en";
     referenceSelected(current.reference.name, "Reference text extracted and saved locally.");
   }
   $("delete-button").hidden = false; $("new-button").hidden = false;

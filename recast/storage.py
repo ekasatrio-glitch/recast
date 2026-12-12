@@ -32,7 +32,11 @@ class Store:
 
     @contextmanager
     def inference_lease(self):
-        handle = (self.root.parent / ".inference.lock").open("a+b")
+        # RECAST_LOCK_DIR keeps the lock on a local disk when jobs live on a network/FUSE drive
+        # (e.g. Google Drive in Colab), where file locking may be unsupported.
+        lock_dir = Path(os.environ["RECAST_LOCK_DIR"]) if os.environ.get("RECAST_LOCK_DIR") else self.root.parent
+        lock_dir.mkdir(parents=True, exist_ok=True)
+        handle = (lock_dir / ".inference.lock").open("a+b")
         handle.seek(0, 2)
         if handle.tell() == 0:
             handle.write(b"0")

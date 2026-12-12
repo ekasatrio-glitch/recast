@@ -10,6 +10,7 @@ Recast takes **A (content)** and **B (style reference)** and produces one rewrit
 - [Implementation plan](docs/IMPLEMENTATION_PLAN.md): architecture, milestones, contracts, and acceptance criteria.
 - [Local runtime](docs/LOCAL_RUNTIME.md): machine inventory and limited llama.cpp router setup.
 - [Real-document evaluation](docs/REAL_DOCUMENT_EVALUATION.md): four complete LaTeX sections with reading-list PDF references, outputs, measurements, and review findings.
+- [Bahasa Indonesia](docs/BAHASA_INDONESIA.md): multi-file style references, Indonesian models and prompts, an answer-key evaluation, and a Google Colab notebook (this fork).
 
 ## Current status
 

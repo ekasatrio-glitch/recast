@@ -33,16 +33,60 @@ def prompt(name):
     return (PROMPTS / (name + ".txt")).read_text(encoding="utf-8")
 
 
+def _looks_like_prose(paragraph):
+    """Skip headings, list fragments, and bibliography entries, which say little about writing style."""
+    words = paragraph.split()
+    if len(words) < 12:
+        return False
+    if re.search(r"(?i)\bdoi\b|https?://|\bet al\.?", paragraph) and len(re.findall(r"\b(?:19|20)\d{2}\b", paragraph)) >= 1 and re.match(r"^\s*(?:\[?\d+[\].]|[A-Z][\w'-]+,\s)", paragraph):
+        return False
+    return True
+
+
+def _pieces(text):
+    paragraphs = [p.strip() for p in re.split(r"\n\s*\n", text) if p.strip()]
+    prose = [p for p in paragraphs if _looks_like_prose(p)]
+    chosen = prose if prose else paragraphs
+    return [paragraph[pos:pos + 750] for paragraph in chosen for pos in range(0, len(paragraph), 750)]
+
+
+def _spread(items, count):
+    if len(items) <= count:
+        return list(items)
+    if count == 1:
+        return [items[len(items) // 2]]
+    return [items[round(i * (len(items) - 1) / (count - 1))] for i in range(count)]
+
+
 def samples(text, maximum=8):
-    pieces = []
-    for paragraph in re.split(r"\n\s*\n", text):
-        paragraph = paragraph.strip()
-        if paragraph:
-            pieces.extend(paragraph[pos:pos + 750] for pos in range(0, len(paragraph), 750))
-    if len(pieces) <= maximum:
-        return pieces
-    indexes = [round(i * (len(pieces) - 1) / (maximum - 1)) for i in range(maximum)]
-    return [pieces[index] for index in indexes]
+    """Choose up to `maximum` excerpts spread across the reference.
+
+    A combined multi-file reference (documents separated by a form feed) gets excerpts from
+    as many different documents as possible, so one long thesis does not drown out articles.
+    """
+    documents = [part for part in text.split("\f") if part.strip()]
+    if len(documents) <= 1:
+        return _spread(_pieces(text), maximum)
+    per_document = [_pieces(document) for document in documents]
+    per_document = [pieces for pieces in per_document if pieces]
+    if len(per_document) > maximum:
+        per_document = _spread(per_document, maximum)
+    quotas = [maximum // len(per_document)] * len(per_document)
+    for index in range(maximum - sum(quotas)):
+        quotas[index] += 1
+    chosen, spare = [], 0
+    for pieces, quota in zip(per_document, quotas):
+        taken = _spread(pieces, min(quota, len(pieces)))
+        spare += quota - len(taken)
+        chosen.append((pieces, taken))
+    if spare:  # Give unused slots to documents that have more material.
+        for pieces, taken in chosen:
+            if not spare:
+                break
+            extra = [piece for piece in pieces if piece not in taken][:spare]
+            taken.extend(extra)
+            spare -= len(extra)
+    return [piece for pieces, taken in chosen for piece in pieces if piece in taken]
 
 
 class Pipeline:

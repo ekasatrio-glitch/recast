@@ -14,12 +14,39 @@ import threading
 from urllib.parse import parse_qs, urlparse
 
 from .contracts import validate_profile
-from .llm import Cancelled, DEFAULT_URL, LocalModel, configured_models
+from .llm import Cancelled, DEFAULT_URL, LocalModel, ModelError, configured_models
 from .pipeline import Pipeline
 from .storage import Store
 
 STATIC = Path(__file__).parent / "static"
 BUSY = {"queued", "analyzing", "rewriting", "cancelling"}
+
+
+def _upload(value):
+    if not isinstance(value, dict) or not isinstance(value.get("name"), str) or not isinstance(value.get("data"), str):
+        raise ValueError("Berkas tidak lengkap.")
+    return value["name"], base64.b64decode(value["data"], validate=True)
+
+
+def _create_job(store, body):
+    model = body.get("model", "recast-default")
+    if model not in configured_models():
+        raise ValueError("Pilih model yang tersedia.")
+    # Older clients submit a reference without a mode. New drafts default to medical.
+    reference = body.get("reference")
+    mode = body.get("mode", "profile" if reference is not None else "medical")
+    if body.get("profile") is not None:
+        raise ValueError("Profil hanya dapat disunting setelah analisis gaya.")
+    if mode == "medical" and reference is not None:
+        raise ValueError("Mode medis tidak menggunakan referensi gaya.")
+    source_name, source = _upload(body.get("source"))
+    name, data = (None, None) if mode == "medical" else _upload(reference)
+    glossary = body.get("glossary", {})
+    if not isinstance(glossary, dict):
+        raise ValueError("Glosarium harus berupa pasangan istilah dan padanan.")
+    return store.create(source_name, source, name, data, model, body.get("strength", "balanced"),
+                        mode, body.get("language", "id" if mode == "medical" else "en"),
+                        section=body.get("section", ""), glossary=glossary)
 
 
 class Jobs:
@@ -42,7 +69,7 @@ class Jobs:
             if profile is not None:
                 validate_profile(profile)
             self.pending[job_id] = client
-            self.store.update(job_id, status="queued", stage="Waiting for the local model…", error=None)
+            self.store.update(job_id, status="queued", stage="Menunggu model lokal…", error=None)
             self.executor.submit(self._run, job_id, action, client, profile)
 
     def _run(self, job_id, action, client, profile):
@@ -134,13 +161,18 @@ def handler_for(store, jobs):
                     name = "index.html" if parsed.path == "/" else parsed.path[1:]
                     return self._send(200, (STATIC / name).read_bytes(), (mimetypes.guess_type(name)[0] or "text/plain") + "; charset=utf-8")
                 if parsed.path == "/api/models":
-                    entries = list(configured_models().values())
+                    entries = [{"id": model["id"], "label": model["label"],
+                                "model_role": model.get("model_role", "base"),
+                                "training_version": model.get("training_version")}
+                               for model in configured_models().values()]
                     try:
                         remote = LocalModel(entries[0]["id"], jobs.base_url).request("/models", timeout=3)
                         states = {item["id"]: item.get("status", {}).get("value", "unknown") for item in remote["data"]}
-                        return self._send(200, {"available": True, "models": [{"id": entry["id"], "label": entry["label"], "state": states.get(entry["id"], "unavailable")} for entry in entries]})
+                        return self._send(200, {"available": True, "models": [
+                            {**entry, "state": states.get(entry["id"], "unavailable")} for entry in entries]})
                     except Exception:
-                        return self._send(200, {"available": False, "models": [{"id": entry["id"], "label": entry["label"]} for entry in entries], "message": "Run `python scripts/launch.py router` to connect the local models."})
+                        return self._send(200, {"available": False, "models": entries,
+                                                "message": "Jalankan python scripts/launch.py router untuk menghubungkan model lokal."})
                 match = re.fullmatch(r"/api/jobs/([a-f0-9]{32})(/download)?", parsed.path)
                 if match:
                     job_id = match.group(1)
@@ -158,7 +190,7 @@ def handler_for(store, jobs):
                         return self._send(200, (store.folder(job_id) / job["output_name"]).read_bytes(), "text/plain; charset=utf-8", job["output_name"])
                     raise ValueError("Unknown artifact.")
                 self._send(404, {"error": "Not found."})
-            except (ValueError, OSError, KeyError) as exc:
+            except (ValueError, OSError, KeyError, ModelError) as exc:
                 self._send(400, {"error": str(exc)})
 
         def do_POST(self):
@@ -166,14 +198,12 @@ def handler_for(store, jobs):
                 return self._send(403, {"error": "Use the local Recast address."})
             try:
                 body = self._body()
+                if "model_role" in body or "training_version" in body:
+                    raise ValueError("Versi pelatihan ditentukan oleh konfigurasi model.")
                 if self.path == "/api/jobs":
-                    model = body.get("model", "recast-default")
-                    if model not in configured_models():
-                        raise ValueError("Choose a configured model.")
-                    source, reference = body["source"], body["reference"]
-                    job = store.create(source["name"], base64.b64decode(source["data"], validate=True), reference["name"], base64.b64decode(reference["data"], validate=True), model, body.get("strength", "balanced"), language=body.get("language", "en"))
+                    job = _create_job(store, body)
                     try:
-                        jobs.submit(job["id"], "analyze")
+                        jobs.submit(job["id"], "analyze" if job["mode"] == "profile" else "rewrite")
                     except Exception:
                         store.delete(job["id"])
                         raise
@@ -184,10 +214,12 @@ def handler_for(store, jobs):
                     if action == "cancel":
                         jobs.cancel(job_id)
                     else:
+                        if store.get(job_id)["mode"] != "profile" and (action == "analyze" or body):
+                            raise ValueError("Mode ini tidak menggunakan profil. Lanjutkan dengan pengaturan awal.")
                         jobs.submit(job_id, action, body.get("profile") if action == "rewrite" else None)
                     return self._send(202, {"id": job_id})
                 self._send(404, {"error": "Not found."})
-            except (ValueError, TypeError, KeyError, OSError) as exc:
+            except (ValueError, TypeError, KeyError, OSError, ModelError) as exc:
                 self._send(400, {"error": str(exc)})
 
         def do_DELETE(self):

@@ -28,7 +28,12 @@ def paragraph(n, sentences=3):
 
 def make_corpus(folder: Path, documents=10):
     for d in range(documents):
-        body = "\n\n".join(paragraph(d * 100 + p * 10) for p in range(3))
+        # Keep distinct documents out of the cross-split duplicate detector.
+        body = "\n\n".join(
+            paragraph(d * 100 + p * 10).replace("sepsis berat", f"sepsis berat kelompok {d}")
+            .replace("terapi cairan", f"terapi cairan protokol {d}").replace("oleh tim.", f"oleh tim {d}.")
+            for p in range(3)
+        )
         (folder / f"rahasia_penulis_{d}.md").write_text(body, encoding="utf-8")
 
 
@@ -41,7 +46,7 @@ class FakeClient:
         self.calls.append(data["paragraph"])
         if data["paragraph"] in self.fail_ids:
             raise RuntimeError("server error")
-        return {"text": "Perlu dicatat bahwa " + data["paragraph"].replace("dipantau ketat", "diawasi secara komprehensif")}
+        return {"text": "Perlu dicatat bahwa " + data["paragraph"].replace("dipantau ketat", "diawasi ketat")}
 
 
 class SplitTest(unittest.TestCase):
@@ -106,22 +111,24 @@ class BuildTest(unittest.TestCase):
             {"id": "a", "doc": "d1", "split": "train", "original": original},
             {"id": "b", "doc": "d1", "split": "train", "original": original + " Ini kalimat tambahan."},
             {"id": "c", "doc": "d1", "split": "train", "original": original + " Kalimat lain."},
-            {"id": "d", "doc": "d2", "split": "test", "original": original + " Penutup."},
-            {"id": "e", "doc": "d2", "split": "test", "original": original + " Tanpa versi AI."},
+            {"id": "d", "doc": "d2", "split": "test", "original": "Suhu diukur saat pasien tiba di ICU."},
+            {"id": "e", "doc": "d2", "split": "test", "original": "Lama tidur peserta dicatat pada kunjungan terakhir."},
         ]
-        good = "Perlu dicatat bahwa mortalitas menurun dari 32% ke 24% pada 120 pasien (Rivers, 2001) sesudah penerapan protokol resusitasi dini secara komprehensif di unit ini."
+        good = "Perlu dicatat bahwa mortalitas menurun dari 32% ke 24% pada 120 pasien (Rivers, 2001) sesudah protokol resusitasi dini diterapkan di unit kami."
         ai_rows = [
             {"id": "a", "style": "klise", "ai": good},
             {"id": "b", "style": "formal", "ai": good.replace("32%", "tiga puluh persen")},
             {"id": "c", "style": "ringkas", "ai": original + " Kalimat lain."},
-            {"id": "d", "style": "panjang", "ai": good},
+            {"id": "d", "style": "panjang", "ai": "Suhu diukur pada saat pasien tiba di ICU."},
         ]
         train, kunci, report = lora.build(rows, ai_rows)
         self.assertEqual([t["id"] for t in train], ["a"])
         self.assertEqual(train[0]["messages"][0]["content"], lora.TRAIN_SYSTEM)
-        self.assertEqual(train[0]["messages"][1]["content"], good)
+        self.assertEqual(json.loads(train[0]["messages"][1]["content"])["target"], good)
         self.assertEqual(train[0]["messages"][2]["content"], original)
-        self.assertEqual(report["dropped"], {"angka atau sitasi hilang": 1, "hampir sama dengan aslinya": 1, "tidak ada versi AI": 1})
+        self.assertFalse(report["ready"])  # A preview is possible, but "e" has no draft.
+        self.assertEqual(report["dropped"], {"numbers_changed": 1, "copy_requires_approval": 1, "not_generated": 1})
+        self.assertEqual([t["id"] for t in kunci], ["d"])
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "kunci.jsonl"
             lora.save(path, kunci)

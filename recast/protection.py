@@ -147,8 +147,9 @@ def _markdown_ranges(text: str) -> list[tuple[int, int]]:
 
 
 class ProtectedDocument:
-    def __init__(self, text: str, format: str):
+    def __init__(self, text: str, format: str, *, whole_paragraphs=False):
         self.original, self.format = text, format
+        self.whole_paragraphs = whole_paragraphs
         prefix = "RC" + hashlib.sha256(text.encode()).hexdigest()[:8]
         while prefix in text:
             prefix += "X"
@@ -173,7 +174,8 @@ class ProtectedDocument:
         chunks.append(text[cursor:])
         self.masked = "".join(chunks)
         self.blocks: list[Block] = []
-        for part in re.split(r"((?:\r?\n[ \t]*){2,})", self.masked):
+        parts = self._paragraphs() if whole_paragraphs else [self.masked]
+        for part in (p for text in parts for p in re.split(r"((?:\r?\n[ \t]*){2,})", text)):
             if not part:
                 continue
             # Preserve whitespace outside each rewrite span, including file endings.
@@ -184,7 +186,7 @@ class ProtectedDocument:
             trailing = re.search(r"\s*$", inner).group()
             core = inner[:-len(trailing)] if trailing else inner
             while core:
-                end = self._split_point(core)
+                end = len(core) if whole_paragraphs else self._split_point(core)
                 piece, core = core[:end], core[end:]
                 self._add(piece, bool(re.search(r"[^\W\d_]", self.token_pattern.sub("", piece), re.UNICODE)))
                 if core.startswith(" "):
@@ -192,6 +194,60 @@ class ProtectedDocument:
                     core = core[1:]
             if trailing:
                 self._add(trailing, False)
+
+    def _paragraphs(self):
+        """Keep opaque standalone markup outside the adjacent medical paragraph.
+
+        A heading or LaTeX command can absorb the newline separating two blocks
+        when protected. Recover those boundaries before choosing read-only context.
+        """
+        start = 0
+        for match in self.token_pattern.finditer(self.masked):
+            value = self.protected[match[0]]
+            if ("\n" in value and (value.startswith(("\n", "\r")) or value.endswith(("\n", "\r"))
+                                    or "\n\n" in value or "\r\n\r\n" in value)):
+                yield self.masked[start:match.start()]
+                yield match[0]
+                start = match.end()
+        yield self.masked[start:]
+
+    def remask(self, source: str, output: str) -> str:
+        """Align visible facts and markup with the source tokens by exact value and order."""
+        if self.prefix in output or re.search(r"\[\[RC[\da-f]{8}X*_", output):
+            raise ValueError("Unexpected placeholder.")
+        expected = self.token_pattern.findall(source)
+        rewritten = ProtectedDocument(output, self.format, whole_paragraphs=True)
+        values = list(rewritten.protected.values())
+        expected_values = [self.protected[key] for key in expected]
+        if values != expected_values and len(values) == 2 and values == expected_values[::-1]:
+            expected = expected[::-1]  # validate() must still confirm a reversible partitive.
+        elif values != expected_values:
+            raise ValueError("Protected values changed.")
+        ids = iter(expected)
+        masked = rewritten.token_pattern.sub(lambda _: next(ids), rewritten.masked)
+        if self.validate(source, masked):
+            raise ValueError("Invalid protected text.")
+        return masked
+
+    def _same_fraction(self, source, output, before, after):
+        """Allow '3 dari 10 pasien' ↔ 'Dari 10 pasien, 3' only in whole-paragraph mode."""
+        if (not self.whole_paragraphs or len(before) != 2 or after != before[::-1]
+                or any(not self.protected.get(key, "").isdigit() for key in before)):
+            return False
+
+        def fraction(text):
+            number = self.token_pattern.pattern
+            population = r"(pasien|peserta|subjek|responden|neonatus|bayi|anak|orang)"
+            match = re.match(rf"(?:sebanyak )?({number}) dari ({number}) {population} (.+)", text, re.I | re.S)
+            if match:
+                return match[1], match[2], match[3].lower(), match[4]
+            match = re.match(rf"dari ({number}) {population}, (?:sebanyak )?({number}) (.+)", text, re.I | re.S)
+            if match:
+                return match[3], match[1], match[2].lower(), match[4]
+            return None
+
+        left = fraction(source)
+        return left is not None and left == fraction(output)
 
     def _split_point(self, core: str) -> int:
         """Prefer sentence boundaries and never orphan a tiny mid-sentence tail."""
@@ -239,7 +295,7 @@ class ProtectedDocument:
     def validate(self, source: str, output: str) -> list[str]:
         errors = []
         before, after = self.token_pattern.findall(source), self.token_pattern.findall(output)
-        if before != after:
+        if before != after and not self._same_fraction(source, output, before, after):
             errors.append("Protected spans were removed, duplicated, moved, or changed.")
         if self.prefix in self.token_pattern.sub("", output):
             errors.append("A malformed protected-span marker was introduced.")

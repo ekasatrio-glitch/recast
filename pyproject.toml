@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "recast-local"
 version = "0.1.0"
-description = "Local reference-based writing style transfer"
+description = "Local Indonesian medical rewriting and reference-based editing"
 requires-python = ">=3.10"
 dependencies = []
 

@@ -181,6 +181,10 @@ def reference_files(paths) -> list[Path]:
         path = Path(path)
         if path.is_dir():
             for item in sorted(path.rglob("*")):
+                # Honor explicitly selected roots, but never follow a file link
+                # discovered inside a folder. Its target may be outside the corpus.
+                if item.is_symlink():
+                    continue
                 if item.is_file() and item.suffix.lower() in REFERENCE_EXTENSIONS and not any(part.startswith((".", "~$")) for part in item.relative_to(path).parts):
                     found.append(item)
         elif path.is_file():

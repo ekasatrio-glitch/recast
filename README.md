@@ -1,11 +1,14 @@
 # Recast
 
-The content of one document, expressed in the writing style of another.
+Recast is an AI rewriting project for Indonesian academic medical writing. The goal is to learn how authors develop ideas, present evidence and connect paragraphs from a corpus of original writing. The user's draft supplies the claims, numerical results and citations.
 
-Recast takes **A (content)** and **B (style reference)** and produces one rewritten document. Writing style includes tone, vocabulary, sentence rhythm, transitions, and rhetorical habits. Facts, qualifications, attribution, quotations, and citations belong to A and must survive the rewrite.
+**Development status.** [Medical mode](docs/MEDICAL.md) accepts a draft by itself. It supports a base model for comparison and a registered model trained on original writing. All bundled presets are treated as base models unless registered. This checkout includes no Recast-trained weights. The [data preparation tools](docs/LORA_DATA.md) use the same paragraph messages as medical inference. The older `profile` and `direct` modes still take a style reference.
+
+The [50-paragraph pilot](docs/PILOT.md) includes two offline review forms, a separate meaning audit and a development-only B0/B1 comparison. The legacy pilot can be reviewed before its split is verified.
 
 ## Project documents
 
+- [Serah terima Recast dalam Bahasa Indonesia](docs/RECAST_HANDOFF.md) covers the current stage, independent evaluation, limitations and next experiment.
 - [Initial research](docs/RESEARCH.md): alternatives, evidence, model choices, and evaluation.
 - [Implementation plan](docs/IMPLEMENTATION_PLAN.md): architecture, milestones, contracts, and acceptance criteria.
 - [Local runtime](docs/LOCAL_RUNTIME.md): machine inventory and limited llama.cpp router setup.
@@ -31,24 +34,24 @@ Open **http://127.0.0.1:8020**. The launcher starts the router if necessary, the
 
 From a separate terminal, `python scripts/launch.py stop` also stops the managed app. It checks the recorded process identity before stopping its process tree. Completed sections remain saved for resuming interrupted jobs.
 
-1. Paste or upload content A as `.txt`, `.md` / `.markdown`, or `.tex` / `.latex`.
-2. Upload reference B as `.docx` or a PDF with extractable text. TXT/Markdown references also work.
-3. Choose a local model and style strength, then analyze the style.
-4. Review the extracted text and edit the style summary, rules, or patterns to avoid.
-5. Rewrite, compare, and download the result in A's format. Amber highlights in Original show replaced or removed wording; blue highlights in Recast show new wording. Use **Hide highlights** for a clean reading view. Download the profile or review JSON separately if useful.
+1. In **Naskah medis**, paste your Indonesian draft or open a TXT, Markdown, or LaTeX file.
+2. Optionally enter a manuscript section and one glossary entry per line, such as `AKI = acute kidney injury`.
+3. Select the local model. Check whether the interface lists a base model or a registered training version.
+4. Select **Tulis ulang naskah**. Review both texts and download the output and the separate JSON report.
 
-Source/model settings are locked after analysis to avoid applying a profile to a silently changed document. Use **Start a new document** to change those inputs. **Delete this local job** removes that job's stored uploads, extracted text, profile, attempts, and outputs. Starting a new document keeps prior jobs on disk; save their IDs or remove them before starting another if you do not want to retain them.
+For reference-based editing, choose **Profil gaya** to review an editable style profile, or **Referensi langsung** to use excerpts directly. Upload the reference, then select language and strength. Both accept DOCX, text-layer PDF, TXT and Markdown. Starting a new job leaves existing work on disk. Delete local jobs you do not want to retain.
 
 ## CLI
 
 ```powershell
 python -X utf8 -m recast inspect .\voice.pdf
+python -X utf8 -m recast rewrite --source .\naskah.md --section Hasil --output .\hasil.md
 python -X utf8 -m recast rewrite --source .\article.tex --reference .\voice.docx --output .\article-recast.tex --model recast-gemma
 python -X utf8 -m recast rewrite --source .\draft.md --reference .\voice.pdf --output .\draft-recast.md
 python -X utf8 -m recast rewrite --resume JOB_ID --output .\resumed-output.md
 ```
 
-Start the router first when using the CLI independently. Existing output files are not overwritten. Exit codes: `0` completed without findings, `2` output produced and needs review, `1` failed or cancelled. Optional flags: `--profile edited-style.json`, `--repairs 0|1|2`, `--strength subtle|balanced|strong`, `--mode direct|profile`, `--base-url`, and `--data-dir`.
+Start the router first when using the CLI independently. Existing output files are preserved. A successful run returns `0` with no findings or `2` when the output needs review. A failed or cancelled run returns `1`. Without a reference the default mode is `medical`. Adding `--reference` selects `profile` unless you explicitly select `direct`. Use `--section` and `--glossary terms.json` for medical drafts. Run `python -m recast rewrite --help` for the full option list.
 
 Jobs are saved under `data/jobs/JOB_ID/`, excluded from version control. A process lock prevents the CLI and browser worker from generating simultaneously. Interrupted jobs retain completed sections; changing the profile, model weights, prompts, engine code, strength, or mode invalidates incompatible checkpoints.
 

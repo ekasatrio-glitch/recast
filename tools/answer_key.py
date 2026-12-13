@@ -161,9 +161,14 @@ def cmd_score(args) -> int:
     ]:
         print(f"{label:44} {a:>10} {b:>10}")
     print(f"{'Rata-rata panjang kalimat tulisan asli':44} {s['features']['original']['sentence_length_mean']:>10}")
-    print("\nRecast lebih dekat ke gaya Anda." if s["closer_to_author"] else "\nRecast BELUM lebih dekat ke gaya Anda.")
-    lost = s["paragraphs_losing_facts_vs_ai"]
-    print(f"Paragraf yang kehilangan angka/sitasi dibanding versi AI: {lost}" + (" — periksa di file hasil." if lost else ""))
+    print(f"Paragraf yang kehilangan angka/sitasi dari draf AI: {s['paragraphs_losing_facts_vs_ai']}")
+    print(f"Paragraf dengan tambahan angka/sitasi terhadap draf AI: {s['paragraphs_adding_facts_vs_ai']}")
+    if not s["content_eligible"]:
+        print(f"Penilaian ditahan. Tinjau isi {s['paragraphs_flagged']} paragraf pada teks asli, draf AI, dan hasil Recast.")
+    elif s["eligible_style_gain"]:
+        print("Recast lebih dekat ke gaya tulisan asli menurut ukuran ini. Kesetaraan makna masih perlu ditelaah.")
+    else:
+        print("Jarak gaya Recast ke tulisan asli belum membaik.")
     return 0
 
 

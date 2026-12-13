@@ -119,6 +119,8 @@ class Pipeline:
 
     @exclusive
     def analyze(self):
+        if self.job["mode"] == "medical":
+            raise ValueError("Mode medis tidak memerlukan analisis gaya.")
         self.update(status="analyzing", stage="Reading the reference's writing style…", error=None)
         excerpts = samples(self.job["reference"]["text"])
         profile = self.model.complete(prompt("style", self.language), {"reference_samples": excerpts}, STYLE_SCHEMA, "style", max_tokens=2048)
@@ -219,6 +221,11 @@ class Pipeline:
     def rewrite(self, profile=None, repairs=1):
         if repairs not in {0, 1, 2}:
             raise ValueError("Repair attempts must be 0, 1, or 2.")
+        if self.job["mode"] == "medical":
+            if profile is not None:
+                raise ValueError("Mode medis tidak menggunakan profil gaya.")
+            from .medical import rewrite_medical
+            return rewrite_medical(self, repairs, ENGINE_FINGERPRINT)
         profile = profile or self.job.get("profile")
         if not profile:
             if self.job["mode"] == "direct":

@@ -122,25 +122,42 @@ def score(rows: list[dict], phrases: list[str] | None = None) -> dict:
     """Compare AI versions and Recast outputs with the author's originals.
 
     Each row needs 'original', 'ai' and 'recast'. Returns overall numbers and per-paragraph detail.
+    closer_to_author measures style only. A style gain is eligible for human assessment
+    only if both the test input and the rewrite pass all three content comparisons.
     """
+    from .pair_checks import assess_pair  # The checker uses this module's text metrics.
+
     phrases = phrases or []
     if not rows:
         raise ValueError("No paragraphs to score.")
     for index, row in enumerate(rows):
         for key in ("original", "ai", "recast"):
-            if not str(row.get(key, "")).strip():
+            if not isinstance(row.get(key), str) or not row[key].strip():
                 raise ValueError(f"Paragraph {index + 1} has no '{key}' text.")
     original = style_features([r["original"] for r in rows])
     ai = style_features([r["ai"] for r in rows])
     recast = style_features([r["recast"] for r in rows])
     paragraphs = []
     for row in rows:
+        # Matching the original exactly is valid for scoring. This grants no training approval.
+        checks = {
+            "ai_vs_original": assess_pair(row["original"], row["ai"], approved_copy=True),
+            "recast_vs_ai": assess_pair(row["ai"], row["recast"], approved_copy=True),
+            "recast_vs_original": assess_pair(row["original"], row["recast"], approved_copy=True),
+        }
         paragraphs.append({
             "id": row.get("id"),
-            "chrf_ai": chrf(row["ai"], row["original"]),
-            "chrf_recast": chrf(row["recast"], row["original"]),
+            "chrf_ai": checks["ai_vs_original"].chrf,
+            "chrf_recast": checks["recast_vs_original"].chrf,
+            "content_checks": {
+                name: {"status": check.status, "reason": check.reason}
+                for name, check in checks.items()
+            },
+            "content_eligible": all(check.status == "accept" for check in checks.values()),
             "missing_vs_ai": missing_facts(row["ai"], row["recast"]),
             "missing_vs_original": missing_facts(row["original"], row["recast"]),
+            "added_vs_ai": missing_facts(row["recast"], row["ai"]),
+            "added_vs_original": missing_facts(row["recast"], row["original"]),
             "ai_phrases_ai": phrase_count(row["ai"], phrases),
             "ai_phrases_recast": phrase_count(row["recast"], phrases),
         })
@@ -159,9 +176,13 @@ def score(rows: list[dict], phrases: list[str] | None = None) -> dict:
         "ai_phrases_ai": sum(p["ai_phrases_ai"] for p in paragraphs),
         "ai_phrases_recast": sum(p["ai_phrases_recast"] for p in paragraphs),
         "paragraphs_losing_facts_vs_ai": sum(1 for p in paragraphs if any(p["missing_vs_ai"].values())),
+        "paragraphs_adding_facts_vs_ai": sum(1 for p in paragraphs if any(p["added_vs_ai"].values())),
+        "paragraphs_flagged": sum(not p["content_eligible"] for p in paragraphs),
         "features": {"original": strip(original), "ai": strip(ai), "recast": strip(recast)},
     }
     summary["closer_to_author"] = summary["style_distance_recast"] < summary["style_distance_ai"]
+    summary["content_eligible"] = summary["paragraphs_flagged"] == 0
+    summary["eligible_style_gain"] = summary["content_eligible"] and summary["closer_to_author"]
     return {"summary": summary, "paragraphs": paragraphs}
 
 

@@ -21,6 +21,8 @@ AI = [
     "Di era modern ini, albumin memainkan peran penting. Sebanyak 24 pasien sepsis di ICU diperiksa secara komprehensif, dengan setengahnya menerima albumin. Temuan menunjukkan tren penurunan laktat yang lebih cepat pada kelompok albumin [3].",
     "Perlu dicatat bahwa hasil ini belum final. Ukuran sampel yang terbatas serta waktu pengukuran laktat yang bervariasi menjadi keterbatasan utama. Studi lanjutan yang melibatkan 120 pasien tengah dipersiapkan.",
 ]
+REFERENCE = "Kadar laktat meningkat saat pemantauan 20 pasien [7]."
+DRAFT = REFERENCE.replace("saat", "pada saat")
 
 
 class EvaluationTests(unittest.TestCase):
@@ -51,8 +53,56 @@ class EvaluationTests(unittest.TestCase):
         self.assertEqual(summary["paragraphs_losing_facts_vs_ai"], 0)
 
     def test_score_requires_all_three_texts(self):
-        with self.assertRaises(ValueError):
-            score([{"original": "a", "ai": "b", "recast": ""}])
+        for invalid in ("", "   ", None, 42):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                score([{"original": "a", "ai": "b", "recast": invalid}])
+
+    def test_reversal_blocks_style_gain_even_if_other_paragraphs_pass(self):
+        safe = {"original": REFERENCE, "ai": DRAFT, "recast": REFERENCE}
+        changed = {**safe, "recast": REFERENCE.replace("meningkat", "menurun")}
+        result = score([safe, changed])
+        summary = result["summary"]
+        self.assertTrue(summary["closer_to_author"])  # Diagnostic only.
+        self.assertFalse(summary["content_eligible"])
+        self.assertFalse(summary["eligible_style_gain"])
+        self.assertEqual(summary["paragraphs_flagged"], 1)
+        self.assertTrue(result["paragraphs"][0]["content_eligible"])
+        checks = result["paragraphs"][1]["content_checks"]
+        self.assertEqual(checks["ai_vs_original"]["status"], "accept")
+        for comparison in ("recast_vs_ai", "recast_vs_original"):
+            self.assertNotEqual(checks[comparison]["status"], "accept")
+            self.assertTrue(checks[comparison]["reason"])
+
+    def test_number_and_citation_swaps_are_reported_in_both_directions(self):
+        changed = REFERENCE.replace("20", "21").replace("[7]", "[8]")
+        result = score([{"original": REFERENCE, "ai": DRAFT, "recast": changed}])
+        summary = result["summary"]
+        self.assertTrue(summary["closer_to_author"])
+        self.assertFalse(summary["eligible_style_gain"])
+        self.assertEqual(summary["paragraphs_adding_facts_vs_ai"], 1)
+        self.assertEqual(summary["paragraphs_losing_facts_vs_ai"], 1)
+        detail = result["paragraphs"][0]
+        for source in ("ai", "original"):
+            self.assertEqual(detail[f"missing_vs_{source}"], {"numbers": ["20"], "citations": ["[7]"]})
+            self.assertEqual(detail[f"added_vs_{source}"], {"numbers": ["21"], "citations": ["[8]"]})
+
+    def test_corrupt_draft_cannot_win_even_if_output_matches_original(self):
+        result = score([{"original": REFERENCE, "ai": DRAFT.replace("20", "30"), "recast": REFERENCE}])
+        checks = result["paragraphs"][0]["content_checks"]
+        self.assertNotEqual(checks["ai_vs_original"]["status"], "accept")
+        self.assertEqual(checks["recast_vs_original"]["status"], "accept")
+        self.assertFalse(result["summary"]["eligible_style_gain"])
+
+    def test_command_line_reserves_positive_result_for_eligible_comparison(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            testset, output = Path(tmp) / "key.jsonl", Path(tmp) / "result.txt"
+            answer_key.save(testset, [{"original": REFERENCE, "ai": DRAFT}])
+            for eligible, text in [(True, REFERENCE), (False, REFERENCE.replace("20", "30"))]:
+                output.write_text(text, encoding="utf-8")
+                with self.subTest(eligible=eligible), redirect_stdout(io.StringIO()) as out:
+                    self.assertEqual(answer_key.main(["score", str(testset), str(output)]), 0)
+                    self.assertEqual("Recast lebih dekat" in out.getvalue(), eligible)
+                    self.assertEqual("Penilaian ditahan" in out.getvalue(), not eligible)
 
     def test_command_line_round_trip(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -75,8 +125,11 @@ class EvaluationTests(unittest.TestCase):
                 out = io.StringIO()
             with redirect_stdout(out):
                 self.assertEqual(run("score", testset, folder / "recast.txt", "--out", folder / "hasil.json"), 0)
-            self.assertIn("Recast lebih dekat", out.getvalue())
-            self.assertTrue(json.loads((folder / "hasil.json").read_text(encoding="utf-8"))["summary"]["closer_to_author"])
+            # These AI drafts omit some of the original claims. Style remains measurable.
+            self.assertIn("Penilaian ditahan", out.getvalue())
+            summary = json.loads((folder / "hasil.json").read_text(encoding="utf-8"))["summary"]
+            self.assertTrue(summary["closer_to_author"])
+            self.assertFalse(summary["eligible_style_gain"])
 
 
 if __name__ == "__main__":

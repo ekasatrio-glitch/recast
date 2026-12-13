@@ -1,10 +1,18 @@
 # Recast implementation plan
 
-Date: 2026-10-25. Scope: local application for writing-style transfer. A working 0.1 implementation is now available; see [current status and checks](IMPLEMENTATION_STATUS.md). The milestones below retain the broader evaluation roadmap.
+Updated 13 December 2026. Recast aims to learn how authors organize ideas and report evidence in Indonesian academic medical writing. The original local application remains available for development and review. The project plans to run inference in Google Colab.
+
+## P2 and P3 inference in Google Colab
+
+1. **Prepare locally.** Freeze the automatic filter, held-out synthetic diagnostics, prompt, split and code revision. Finish two independent reviews for the [pilot](PILOT.md). The present authorization covers local review. Keep private text off Colab until processing in that environment is approved. The final medical test set stays sealed.
+2. **Check the resource budget.** Plan around the [Google AI Pro Colab allowance for eligible members](https://support.google.com/googleone/answer/14534406?hl=id). Check the actual balance, accelerator, free VRAM and current unit rate before starting. [Colab resources and time limits vary](https://research.google.com/colaboratory/faq.html). Measure one synthetic paragraph first and estimate the run cost from observed runtime and unit consumption. Stop before exceeding the available balance and disconnect the runtime when finished.
+3. **Pin the runtime.** Adapt the Colab notebook to the reviewed checkout and medical mode. Keep the client and llama.cpp router on the same Colab VM, bound to loopback. Both must use `config/models-colab.ini`. Confirm the SEA-LION v3 Llama 3.1 8B IT Q6_K weights, hash, tokenizer and chat template. The default local alias points to a different model. Do not execute the legacy answer-key or corpus-resplitting cells.
+4. **Measure the baseline.** Record B0 unchanged drafts locally. For B1 send only the approved dev drafts and permitted context to the model. Keep original targets out of the prompts. Save progress by ID and record model version, seed, configuration, raw output, final output, elapsed time and compute-unit use. Resume only a matching run. Export results to authorized private storage before the VM is released.
+5. **Compare after training.** Run the trained candidate on the same examples and inference settings. Report semantic preservation, author-style preference, fallback rate, latency and cost per paragraph separately. The notebook changes, GPU run and budget measurements remain pending.
 
 ## Product behavior
 
-The user supplies A (content) and B (reference), reviews the inferred writing style, chooses style strength, and receives one rewritten document. The interface also shows source/output comparison and preservation findings. Style strength never relaxes factual preservation.
+In medical mode the user supplies a draft and optional section or glossary. The model should apply the writing patterns learned from the author corpus while preserving the draft's clinical meaning, statistical interpretation, quantities and citations. The reference-based modes described below retain the original A/B workflow. The interface shows source/output comparison and preservation findings. Style strength never relaxes factual preservation.
 
 Initial defaults: preserve A's language, section order, headings, quotations, citations, tables, and code. Rewrite prose bodies. Changes to organization or protected material require a separate explicit option in a later version.
 
@@ -15,7 +23,8 @@ Implemented input/output support for A is UTF-8 text, Markdown, and LaTeX, inclu
 ```mermaid
 flowchart TD
   A[Document A] --> P[Parse and preserve source blocks]
-  B[Document B] --> S[Extract style profile and examples]
+  B[Optional reference in legacy modes] --> S[Extract style profile and examples]
+  M[Medical model and section context] --> W
   P --> C[Protected spans and claim inventory]
   P --> W[Rewrite coherent sections]
   S --> W
@@ -24,7 +33,7 @@ flowchart TD
   V --> R[Bounded repairs of flagged sections]
   R --> V2[Recheck and assemble]
   V2 --> O[One output document and review findings]
-  L[Local llama.cpp router] -. inference .-> S
+  L[llama.cpp on the inference VM] -. inference .-> S
   L -. inference .-> W
   L -. inference .-> V
 ```

@@ -4,3 +4,109 @@
 @media(max-width:1050px){.controls-row{gap:14px}.control-note{display:none}.controls-row>.secondary{margin-left:auto}.app-header,main{padding-left:26px;padding-right:26px}.documents-grid{gap:22px}.profile-grid{gap:28px}}
 @media(max-width:760px){.app-header{padding-top:23px;gap:18px;flex-wrap:wrap}.wordmark{font-size:44px}.app-header>p{font-size:13px}.connection{margin-left:0;width:100%;max-width:none}.documents-grid,.profile-grid,.comparison{grid-template-columns:1fr}.section-heading{align-items:flex-start;flex-direction:column}h1{font-size:29px}.stages{margin-bottom:25px}.reference-picker{min-height:215px}.source-editor{min-height:270px;font-size:17px}.control-label select{min-width:140px}.controls-row>.primary,.controls-row>.secondary{flex:1;margin:0}.profile-actions{align-items:flex-start;flex-direction:column}.profile-actions .primary{width:100%}.result-actions{width:100%}.result-actions a{flex:1}.comparison pre{max-height:450px}.editor-footer{font-size:11px;padding:10px 16px}footer{flex-wrap:wrap;gap:16px}footer p{flex-basis:100%}.progress-section{padding:20px}.progress-top{align-items:flex-start}.app-header,main{padding-left:18px;padding-right:18px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+
+/* Manuscript workspace */
+:root {
+  --cloud:#f4f6fa; --ink:#162944; --blue:#2256b5; --line:#d8e0eb;
+  --ui: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --reading: Georgia, "Palatino Linotype", serif;
+}
+body { font-size:16px }
+.app-header, main { max-width:1240px; padding-inline:clamp(20px,4vw,48px) }
+.app-header { padding-block:22px; align-items:center; border-bottom:1px solid var(--line); margin-bottom:32px; gap:40px }
+.wordmark { font-size:40px; letter-spacing:-2.6px }
+.stages { margin:0; border:0; gap:0; font-size:14px }
+.stages span { padding:0; border:0 }
+.stages span+span:before { content:"›"; color:#8493ab; padding-inline:14px; font-size:17px }
+.stages [aria-current] { font-weight:600 }
+.connection { max-width:none; width:auto; margin-left:auto; font-size:13px }
+.connection-dot { background:#bd8130 }
+h1 { font-family:var(--reading); font-size:clamp(29px,3.2vw,40px); letter-spacing:-1px; font-weight:normal }
+h1:focus { outline:none }
+.section-heading { margin-bottom:22px; align-items:center }
+.section-heading p { font-size:15px; margin-top:7px; line-height:1.6; max-width:80ch }
+.documents-grid { grid-template-columns:minmax(0,1.85fr) minmax(325px,1fr); align-items:stretch; gap:22px }
+.documents-grid>* { min-width:0 }
+.source-pane,.context-pane { display:flex; flex-direction:column; border:1px solid var(--line); border-radius:12px; background:white }
+.pane-title { padding:16px 22px; min-height:70px }
+.pane-title h2, .review-heading h2 { font-size:19px; letter-spacing:-.35px }
+.pane-title .text-button { color:var(--blue); text-decoration:none; font-weight:500 }
+.file-button { display:flex; align-items:center; gap:7px; border:1px solid var(--line); border-radius:6px; padding:7px 11px; font-size:13px; white-space:nowrap }
+.file-button:hover { background:#f6f8ff }
+.source-editor { flex:1; min-height:256px; line-height:1.75; padding:18px 22px; resize:vertical }
+.editor-toolbar { background:#f8fafd; gap:12px; font-size:13px }
+.editor-toolbar select { background:none; color:var(--ink); padding:4px }
+.editor-footer { border-top:1px solid #e4e9f0; background:white; font-size:12px }
+#word-count { white-space:nowrap }
+#format-note { text-align:right }
+.control-label { font-size:13px; font-weight:600 }
+.control-label select, #section { min-width:0; max-width:100%; font-size:15px; padding:9px 14px; color:var(--ink); border:1px solid #cbd5e3; background:white; border-radius:7px; font-weight:400; min-height:42px }
+.context-pane { padding:0 22px 20px }
+.context-pane .pane-title { padding-inline:0; border-bottom:1px solid #e4e9f0 }
+.optional { font-size:13px; color:var(--muted) }
+.context-pane .control-label { margin:18px 0 6px; font-size:14px }
+.context-pane .small { line-height:1.45; font-size:13px }
+#glossary { margin-top:10px; min-height:112px; flex:1; font-size:15px; border-radius:7px; padding:10px 14px }
+input::placeholder, textarea::placeholder { color:#738097; opacity:1 }
+input:focus-visible, summary:focus-visible { outline:3px solid #7b9bdc; outline-offset:3px }
+.controls-row { padding:22px 0; align-items:end; gap:18px }
+.controls-row>* { min-width:0; max-width:100% }
+#model { min-width:210px }
+.model-note { margin-right:auto; font-size:13px; padding-bottom:2px }
+.model-note strong { font-weight:600 }
+.model-note p { margin-top:2px }
+.primary,.secondary,.button { border-radius:8px; font-size:15px; padding:12px 20px }
+.controls-row .primary { min-width:206px; margin-left:auto; padding-block:13px }
+#offline-help { margin-bottom:18px; font-size:13px; overflow-wrap:anywhere }
+code { background:#e6ebf3; padding:2px 4px; border-radius:3px }
+.reference-notes:not(:empty) { margin-bottom:20px }
+.reference-explanation { font-size:14px }
+#result-section { border:0; padding:0 0 28px }
+.comparison { grid-template-columns:repeat(2,minmax(0,1fr)) }
+.comparison pre { border-radius:10px; padding:20px 22px; min-height:200px }
+.review-heading { flex-wrap:wrap; gap:10px }
+#result-status { font-size:15px }
+#outcomes ul { font-size:14px; padding-left:20px }
+#findings:not(:empty) { margin-bottom:20px }
+.finding, .finding blockquote, .reference-preview { overflow-wrap:anywhere }
+footer { border-top:1px solid var(--line); padding:16px 0 22px }
+button:disabled, input:disabled { cursor:default }
+@media (max-width:1000px) {
+  .documents-grid { grid-template-columns:minmax(0,1.45fr) minmax(285px,1fr); gap:16px }
+  .app-header { gap:24px }
+  .pane-title { flex-wrap:wrap; padding-inline:16px }
+  .context-pane { padding-inline:16px }
+  .pane-title>div { gap:8px }
+  .section-heading { align-items:flex-start }
+}
+@media (max-width:760px) {
+  .app-header { justify-content:space-between; margin-bottom:22px; gap:12px; padding-block:15px }
+  .stages { order:3; width:100%; font-size:13px }
+  .connection { font-size:12px }
+  .wordmark { font-size:35px }
+  .documents-grid, .comparison { grid-template-columns:minmax(0,1fr) }
+  .section-heading { gap:14px; margin-bottom:16px }
+  .section-heading p { font-size:14px }
+  .section-heading .control-label, .controls-row>.control-label { width:100% }
+  .pane-title { min-height:60px; padding-block:12px }
+  .pane-title h2 { font-size:17px }
+  .source-editor { padding:14px 16px; min-height:220px }
+  .editor-toolbar { padding-inline:16px }
+  .editor-toolbar>span { min-width:0 }
+  .editor-footer { font-size:11px }
+  .context-pane .control-label { margin-top:14px }
+  .controls-row { padding:16px 0 18px; gap:12px }
+  .controls-row>.primary { min-width:100% }
+  .change-toolbar, .progress-top { flex-wrap:wrap; gap:6px }
+  .result-actions { gap:6px }
+  .result-actions>* { padding-inline:10px }
+  .comparison pre { min-height:120px; max-height:420px; font-size:16px; padding:14px }
+}
+@media (max-width:440px) {
+  .app-header, main { padding-inline:14px }
+  .file-button { padding:6px 8px }
+  .file-button svg { display:none }
+  .pane-title { padding-inline:12px }
+  .pane-title .text-button, .file-button { font-size:12px }
+  .connection { max-width:180px }
+}

@@ -1,8 +1,12 @@
+from importlib.util import find_spec
+import os
 import shutil
 import unittest
 
 from recast.documents import DocumentError, read_document
 from .helpers import docx_bytes, pdf_bytes
+
+HAS_PDF_READER = os.environ.get("RECAST_PDFTOTEXT") or shutil.which("pdftotext") or find_spec("pypdf")
 
 
 class DocumentTests(unittest.TestCase):
@@ -21,13 +25,13 @@ class DocumentTests(unittest.TestCase):
         self.assertEqual(result.text, "Hello.\r\n")
         self.assertEqual(result.format, "latex")
 
-    @unittest.skipUnless(shutil.which("pdftotext"), "Poppler not installed")
+    @unittest.skipUnless(HAS_PDF_READER, "No PDF text extractor installed")
     def test_pdf_text_layer_and_page_count(self):
         result = read_document("voice.pdf", pdf_bytes(), "reference")
         self.assertIn("ordinary words", result.text)
         self.assertEqual(result.pages, 1)
 
-    @unittest.skipUnless(shutil.which("pdftotext"), "Poppler not installed")
+    @unittest.skipUnless(HAS_PDF_READER, "No PDF text extractor installed")
     def test_image_only_pdf_reports_ocr_requirement(self):
         with self.assertRaisesRegex(DocumentError, "OCR"):
             read_document("scan.pdf", pdf_bytes(""), "reference")

@@ -1,10 +1,14 @@
 # Recast untuk Bahasa Indonesia
 
-Tujuan fork ini: mengubah tulisan yang dibantu AI agar kembali terdengar seperti tulisan Anda sendiri, dengan rujukan gaya dari tulisan lama Anda (tugas kuliah, artikel, tesis) yang dibuat sebelum memakai AI. Fakta, angka, dan sitasi tetap dari naskah; yang berubah hanya gaya.
+Recast dikembangkan sebagai AI yang menulis ulang draf dengan menerapkan pola penulisan yang dipelajari dari korpus tulisan asli para penulis. Fokus awalnya adalah naskah akademik kedokteran berbahasa Indonesia.
+
+Dalam penulisan ulang, Recast perlu menjaga ketepatan dan konsistensi terminologi medis, menyusun kalimat akademis yang jelas dan efektif, menjaga kesinambungan antarparagraf, serta menggunakan bahasa ilmiah yang alami. Makna klinis dan statistik, angka, dan hubungan sitasi dengan klaimnya harus tetap utuh.
+
+**Mode utama.** [Naskah medis](MEDICAL.md) menerima draf tanpa contoh gaya. Di web, isi bagian naskah dan glosarium bila diperlukan, lalu pilih **Tulis ulang naskah**. Perintah paling sederhana dari CLI adalah `python3 -m recast rewrite --source naskah.txt --output hasil.txt`. Mode ini juga mendukung [persiapan pasangan latih](LORA_DATA.md) dengan format pesan yang sama. Pelatihan dan pengujian model hasil pelatihan masih perlu dilakukan.
 
 Penggunaan AI tetap perlu diungkapkan bila aturan kampus atau jurnal memintanya. Recast mengubah gaya, bukan asal-usul tulisan.
 
-## Apa yang ditambahkan
+## Pilihan lain dengan referensi gaya
 
 | Bagian | File | Gunanya |
 | --- | --- | --- |
@@ -26,15 +30,15 @@ python -X utf8 -m recast rewrite --source naskah/bab1.md --reference gaya_saya/ 
     --language id --model recast-default --output hasil/bab1-recast.md
 ```
 
-Di Colab, buka `notebooks/recast_colab.ipynb` dan jalankan sel dari atas ke bawah.
+Notebook Colab lama memakai alur referensi. Periksa cabang dan sel sinkronisasi sebelum menjalankannya agar perubahan lokal tetap aman.
 
 ## Uji kunci jawaban
 
+Gunakan contoh fiktif untuk pengembangan. Simpan data privat di lingkungan yang diizinkan dan pisahkan data uji akhir dari contoh pengembangan.
+
 1. Pisahkan beberapa tulisan lama Anda ke folder `uji_asli/`. Jangan masukkan file ini ke `gaya_saya/`.
 2. `python tools/answer_key.py split uji_asli/ --out uji/kunci.jsonl --count 30`
-3. Buat versi AI, pilih salah satu:
-   - Model lokal: `python tools/answer_key.py paraphrase uji/kunci.jsonl --model recast-default`
-   - Chatbot (lebih realistis): `python tools/answer_key.py export uji/kunci.jsonl --out uji/asli.txt`, tempel isinya ke ChatGPT/Gemini/Claude dengan permintaan "rapikan tulisan ini, satu baris kosong antarparagraf", simpan jawaban sebagai `uji/ai.txt`, lalu `python tools/answer_key.py import-ai uji/kunci.jsonl uji/ai.txt`.
+3. Buat draf dengan model lokal melalui `python tools/answer_key.py paraphrase uji/kunci.jsonl --model recast-default`. Untuk draf berpasangan yang sudah ada, gunakan `python tools/answer_key.py import-ai uji/kunci.jsonl uji/ai.txt` dan pastikan urutan paragraf sama.
 4. `python tools/answer_key.py source uji/kunci.jsonl --out uji/ai-source.txt`
 5. Jalankan Recast pada `uji/ai-source.txt` (lihat di atas), misalnya ke `uji/recast.txt`.
 6. `python tools/answer_key.py score uji/kunci.jsonl uji/recast.txt --out uji/hasil.json`
@@ -47,7 +51,7 @@ Cara membaca hasil:
 - **Frasa khas AI**: jumlah frasa dari daftar yang masih muncul.
 - **Paragraf yang kehilangan angka/sitasi**: harus 0. Bila tidak, periksa `hasil.json`.
 
-Angka-angka ini adalah petunjuk, bukan bukti. Tetap baca hasilnya sendiri.
+Periksa juga tambahan angka dan sitasi. Laporan membandingkan tiga pasangan teks dalam `content_checks`, yaitu draf dengan acuan, hasil dengan draf, serta hasil dengan acuan. Nilai `closer_to_author` hanya menyatakan perubahan jarak gaya. Jika isi salah satu pasangan diragukan, `eligible_style_gain` bernilai `false` dan CLI menahan penilaian. Telaah manusia tetap diperlukan.
 
 ## Hal yang belum diuji
 

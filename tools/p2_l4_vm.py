@@ -27,7 +27,7 @@ def read_inputs(root):
     plan = read_report(root/"requests.json")
     pairs, requests = plan["pairs"], plan["extraction"]
     if (set(plan) != {"pairs","extraction","prompt","extraction_prompt"}
-            or plan["prompt"] != fingerprint() or len(pairs) not in (108,128)
+            or plan["prompt"] != fingerprint() or len(pairs) != 208
             or len(set(map(input_hash,pairs))) != len(pairs) or any([b,a] not in pairs for a,b in pairs)
             or set(requests) != set(ALIASES) or [len(requests[k]) for k in ALIASES] != [120,60]):
         raise ValueError("Rencana tidak cocok.")

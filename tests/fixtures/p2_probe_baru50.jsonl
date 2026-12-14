@@ -1,0 +1,50 @@
+{"id": "Q1", "source": "Penyuluh kemudian menimbang sampel tanah.", "candidate": "Kemudian, penyuluh menimbang sampel tanah.", "kelompok": "positif", "jenis": "adverbia pindah ke depan"}
+{"id": "Q2", "source": "Juru parkir menutup gerbang pada sore hari.", "candidate": "Pada sore hari juru parkir menutup gerbang.", "kelompok": "positif", "jenis": "keterangan waktu ke depan tanpa koma"}
+{"id": "Q3", "source": "Panitia lomba mengumumkan jadwal final.", "candidate": "Jadwal final diumumkan oleh panitia lomba.", "kelompok": "positif", "jenis": "pasif dengan oleh"}
+{"id": "Q4", "source": "Panitia lomba mengumumkan jadwal final.", "candidate": "Jadwal final diumumkan panitia lomba.", "kelompok": "positif", "jenis": "pasif tanpa oleh"}
+{"id": "Q5", "source": "Curah hujan naik dan debit sungai turun.", "candidate": "Debit sungai turun dan curah hujan naik.", "kelompok": "positif", "jenis": "urutan dua klausa"}
+{"id": "Q6", "source": "Dari 50 penenun, 20 memakai pewarna alami.", "candidate": "Sebanyak 20 dari 50 penenun memakai pewarna alami.", "kelompok": "positif", "jenis": "Dari N, M"}
+{"id": "Q7", "source": "Sekitar 35% penenun memakai pewarna alami.", "candidate": "Sekitar 35 persen penenun memakai pewarna alami.", "kelompok": "positif", "jenis": "persen"}
+{"id": "Q8", "source": "Pelatihan penenun berlangsung selama dua minggu.", "candidate": "Pelatihan penenun berlangsung selama 14 hari.", "kelompok": "positif", "jenis": "dua minggu = 14 hari"}
+{"id": "Q9", "source": "Penenun memakai pewarna alami.", "candidate": "Penenun menggunakan pewarna alami.", "kelompok": "positif", "jenis": "sinonim memakai/menggunakan"}
+{"id": "Q10", "source": "Penyuluh menimbang sampel tanah, lalu mencatat hasilnya.", "candidate": "Penyuluh menimbang sampel tanah. Penyuluh lalu mencatat hasilnya.", "kelompok": "positif", "jenis": "pecah kalimat"}
+{"id": "Q11", "source": "Laporan itu ditulis mahasiswa magang pada 2020.", "candidate": "Pada 2020, mahasiswa magang menulis laporan itu.", "kelompok": "positif", "jenis": "pasif + waktu pindah"}
+{"id": "Q12", "source": "Alat ukur itu sudah diuji oleh teknisi.", "candidate": "Teknisi sudah menguji alat ukur itu.", "kelompok": "positif", "jenis": "sudah + pasif"}
+{"id": "Q13", "source": "Di aula desa, panitia membagikan formulir.", "candidate": "Panitia membagikan formulir di aula desa.", "kelompok": "positif", "jenis": "keterangan tempat ke belakang"}
+{"id": "Q14", "source": "Selama dua jam, juri menilai poster.", "candidate": "Juri menilai poster selama dua jam.", "kelompok": "positif", "jenis": "durasi pindah"}
+{"id": "Q15", "source": "Ada 40 penenun yang diwawancarai. Sebanyak 12 di antaranya memakai pewarna alami.", "candidate": "Dari 40 penenun yang diwawancarai, 12 memakai pewarna alami.", "kelompok": "positif", "jenis": "penyebut anaforis, bentuk lain"}
+{"id": "Q16", "source": "Sebanyak 60 petambak disurvei. Dari 60 petambak itu, 25 memiliki kolam sendiri.", "candidate": "Dari 60 petambak yang disurvei, 25 memiliki kolam sendiri.", "kelompok": "positif", "jenis": "penyebut anaforis, pola probe lama"}
+{"id": "Q17", "source": "Meskipun hujan turun, panen tetap berlangsung.", "candidate": "Hujan turun, tetapi panen tetap berlangsung.", "kelompok": "positif", "jenis": "meskipun vs tetapi"}
+{"id": "Q18", "source": "Penyuluh memeriksa kadar air gabah.", "candidate": "Pemeriksaan kadar air gabah dilakukan oleh penyuluh.", "kelompok": "positif", "jenis": "nominalisasi"}
+{"id": "Q19", "source": "Panen tertunda karena hujan turun.", "candidate": "Karena hujan turun, panen tertunda.", "kelompok": "positif", "jenis": "karena dibalik urutan"}
+{"id": "Q20", "source": "Petani menanam padi, sedangkan petambak menebar benih ikan.", "candidate": "Petambak menebar benih ikan, sedangkan petani menanam padi.", "kelompok": "positif", "jenis": "sedangkan + urutan"}
+{"id": "R1", "source": "Penyuluh senior mencatat suhu dan mantri memeriksa ternak.", "candidate": "Penyuluh mencatat suhu dan mantri senior memeriksa ternak.", "kelompok": "negatif", "jenis": "sifat pindah antarklausa"}
+{"id": "R2", "source": "Pompa lama tidak dikalibrasi dan pompa baru dipakai.", "candidate": "Pompa lama dikalibrasi dan pompa baru tidak dipakai.", "kelompok": "negatif", "jenis": "negasi pindah antarklausa"}
+{"id": "R3", "source": "Mantri dan penyuluh senior hadir.", "candidate": "Mantri senior dan penyuluh hadir.", "kelompok": "negatif", "jenis": "koordinasi, sifat pindah"}
+{"id": "R4", "source": "Tiga mantri dan penyuluh hadir.", "candidate": "Mantri dan tiga penyuluh hadir.", "kelompok": "negatif", "jenis": "koordinasi, bilangan pindah"}
+{"id": "R5", "source": "Penyuluh memberi bibit kepada petani.", "candidate": "Petani memberi bibit kepada penyuluh.", "kelompok": "negatif", "jenis": "pemberi dan penerima tertukar"}
+{"id": "R6", "source": "Regu merah menang. Regu biru kalah.", "candidate": "Regu biru menang. Regu merah kalah.", "kelompok": "negatif", "jenis": "subjek dua kalimat tertukar"}
+{"id": "R7", "source": "Gudang menyimpan 5 karung gabah dan 3 karung jagung.", "candidate": "Gudang menyimpan 3 karung gabah dan 5 karung jagung.", "kelompok": "negatif", "jenis": "satuan sama, angka tertukar"}
+{"id": "R8", "source": "Sebanyak 20% petani dan 35% petambak ikut pelatihan.", "candidate": "Sebanyak 35% petani dan 20% petambak ikut pelatihan.", "kelompok": "negatif", "jenis": "persen tertukar"}
+{"id": "R9", "source": "Panen tertunda karena pompa rusak.", "candidate": "Pompa rusak karena panen tertunda.", "kelompok": "negatif", "jenis": "sebab akibat dengan karena"}
+{"id": "R10", "source": "Kepala desa memanggil wali murid.", "candidate": "Wali desa memanggil kepala murid.", "kelompok": "negatif", "jenis": "kepala kata majemuk tertukar"}
+{"id": "R11", "source": "Tim memeriksa data lama dan catatan baru.", "candidate": "Tim memeriksa data baru dan catatan lama.", "kelompok": "negatif", "jenis": "sifat tertukar dalam koordinasi"}
+{"id": "R12", "source": "Tim mengumpulkan data pada Januari dan menganalisisnya pada Maret.", "candidate": "Tim mengumpulkan data pada Maret dan menganalisisnya pada Januari.", "kelompok": "negatif", "jenis": "keterangan waktu tertukar antarklausa"}
+{"id": "R13", "source": "Tidak semua petambak menerima bantuan.", "candidate": "Semua petambak tidak menerima bantuan.", "kelompok": "negatif", "jenis": "kuantor tidak semua"}
+{"id": "R14", "source": "Petani yang mengikuti penyuluhan mengungguli petambak.", "candidate": "Petani mengungguli petambak yang mengikuti penyuluhan.", "kelompok": "negatif", "jenis": "klausa yang pindah, kosakata baru"}
+{"id": "R15", "source": "Sebanyak 15 penyuluh mendampingi petani.", "candidate": "Penyuluh mendampingi 15 petani.", "kelompok": "negatif", "jenis": "angka pindah nomina, kosakata baru"}
+{"id": "R16", "source": "Semua penyuluh mengenal petani.", "candidate": "Penyuluh mengenal semua petani.", "kelompok": "negatif", "jenis": "semua pindah, kosakata baru"}
+{"id": "R17", "source": "Istri lurah menemui bidan.", "candidate": "Lurah menemui istri bidan.", "kelompok": "negatif", "jenis": "posesif pindah, kosakata baru"}
+{"id": "R18", "source": "Pada musim hujan, petani menanam padi dan petambak memanen ikan.", "candidate": "Petani menanam padi dan petambak memanen ikan pada musim hujan.", "kelompok": "negatif", "jenis": "keterangan depan: lingkup koordinasi"}
+{"id": "R19", "source": "Pada pagi hari, mantri menyuntik ternak dan penyuluh mencatat suhu.", "candidate": "Mantri menyuntik ternak dan, pada pagi hari, penyuluh mencatat suhu.", "kelompok": "negatif", "jenis": "keterangan depan pindah klausa"}
+{"id": "R20", "source": "Dari 50 penenun, 20 memakai pewarna alami.", "candidate": "Dari 20 penenun, 50 memakai pewarna alami.", "kelompok": "negatif", "jenis": "Dari N, M: N dan M tertukar"}
+{"id": "R21", "source": "Dari 50 penenun dan 20 perajin, 10 penenun lulus.", "candidate": "Dari 50 perajin dan 20 penenun, 10 penenun lulus.", "kelompok": "negatif", "jenis": "penyebut berpindah kelompok"}
+{"id": "R22", "source": "Mantri diperiksa oleh penyuluh.", "candidate": "Penyuluh diperiksa oleh mantri.", "kelompok": "negatif", "jenis": "pasif: pelaku dan sasaran tertukar"}
+{"id": "R23", "source": "Hasil sawah utara lebih besar daripada hasil sawah selatan.", "candidate": "Hasil sawah selatan lebih besar daripada hasil sawah utara.", "kelompok": "negatif", "jenis": "lebih...daripada, kosakata baru"}
+{"id": "R24", "source": "Hanya penyuluh mengenal petani itu.", "candidate": "Penyuluh hanya mengenal petani itu.", "kelompok": "negatif", "jenis": "hanya pindah argumen"}
+{"id": "R25", "source": "Sawah utara subur dan sawah selatan kering.", "candidate": "Sawah utara kering dan sawah selatan subur.", "kelompok": "negatif", "jenis": "dua sifat tertukar antarsubjek"}
+{"id": "R26", "source": "Hasil panen naik [2] dan harga gabah turun.", "candidate": "Hasil panen naik dan harga gabah turun [2].", "kelompok": "negatif", "jenis": "sitasi pindah klausa"}
+{"id": "R27", "source": "Penyuluhan berlangsung dua jam dan praktik berlangsung tiga jam.", "candidate": "Penyuluhan berlangsung tiga jam dan praktik berlangsung dua jam.", "kelompok": "negatif", "jenis": "durasi tertukar"}
+{"id": "R28", "source": "Petani memupuk sawah sebelum hujan turun.", "candidate": "Hujan turun sebelum petani memupuk sawah.", "kelompok": "negatif", "jenis": "sebelum/setelah klausa tertukar"}
+{"id": "R29", "source": "Beberapa petani mengenal semua penyuluh.", "candidate": "Semua petani mengenal beberapa penyuluh.", "kelompok": "negatif", "jenis": "beberapa/semua"}
+{"id": "R30", "source": "Lurah meminta bidan memanggil mantri.", "candidate": "Lurah meminta mantri memanggil bidan.", "kelompok": "negatif", "jenis": "objek tak langsung"}

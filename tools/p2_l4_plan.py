@@ -1,4 +1,4 @@
-"""Local coordinator. One L4, two fixed models, two probes sets and independent H extractions."""
+"""Local coordinator. One L4, two fixed models, two probe sets and independent H extractions."""
 from __future__ import annotations
 
 import argparse
@@ -24,10 +24,10 @@ from tools.colab_routed import payload
 from tools.p2_routed import ROUTE
 from tools.pair_data import input_hash, load, read_report
 
-OUT = HERE / "l4_fact13"
+OUT = HERE / "l4_fact13_104"
 FIX = ROOT/"tests/fixtures"
 H = FIX/"p2_scoped60.jsonl"
-EXT = FIX/"p2_probe_extension.jsonl"
+EXT = FIX/"p2_probe_baru50.jsonl"
 WORKER = ROOT/"tools/p2_l4_worker.py"
 BASE = HERE/"round13_development.json"
 TAG = "recast-p2-safety-13"
@@ -54,14 +54,13 @@ def frozen():
     return commit
 
 
-def request_plan(extension=True):
+def request_plan():
     pairs = probe.directions()
-    if extension:
-        if file_sha256(EXT) != "d8e2700c5a08df1ef13fb3119932378b965daf092ca1ab36ef86b9a3ef3ec555":
-            raise ValueError("Probe tambahan berubah.")
-        for r in load(EXT):
-            a,b = r["source"], r["candidate"]
-            pairs.extend(([a,b],[b,a]))
+    if file_sha256(EXT) != "be73e0f62663e1dfcb1dc7a1f7ce31b6d02ece4ce754bb4e2b077d32741bc0ca":
+        raise ValueError("Probe tambahan berubah.")
+    for r in load(EXT):
+        a,b = r["source"], r["candidate"]
+        pairs.extend(([a,b],[b,a]))
     batches = {alias:{} for alias in ALIASES}
     for row in load(H):
         alias = ROUTE[row["group"]]
@@ -74,10 +73,10 @@ def request_plan(extension=True):
                 prompt=p2_direction.fingerprint(), extraction_prompt=p2_extraction.fingerprint())
 
 
-def build(extension=True):
+def build():
     tag = frozen()
     original, base = probe.build()
-    plan = request_plan(extension)
+    plan = request_plan()
     with zipfile.ZipFile(io.BytesIO(original)) as z:
         files = {k:z.read(k) for k in z.namelist() if k not in ("snapshot.json","requests.json","tools/colab_probe.py")}
     files["tools/p2_l4_vm.py"] = (ROOT/"tools/p2_l4_vm.py").read_bytes()
@@ -90,14 +89,12 @@ def build(extension=True):
             z.writestr(zipfile.ZipInfo(key), val, compress_type=zipfile.ZIP_DEFLATED)
     blob = archive.getvalue()
     local = [BASE, HERE/"round13_colab.py", HERE/"round13_probe.py", WORKER, Path(__file__),
-             ROOT/"tools/p2_l4_score.py",ROOT/"tools/p2_l4_vm.py",ROOT/"docs/P2_SAFETY_13.md", H, probe.FIXTURE]
-    if extension:
-        local.append(EXT)
+             ROOT/"tools/p2_l4_score.py",ROOT/"tools/p2_l4_vm.py",ROOT/"docs/P2_SAFETY_13.md", H, probe.FIXTURE, EXT]
     manifest = dict(safety_commit=tag, revision=base["revision"], bundle=probe.digest(blob),
                     files={str(k.relative_to(ROOT.parent)):file_sha256(k) for k in local},
                     prompt=plan["prompt"], extraction_prompt=plan["extraction_prompt"], blind=input_hash([plan]),
                     probe_pairs=len(plan["pairs"])//2, directions_per_model=len(plan["pairs"]),
-                    text_counts={k:len(v) for k,v in plan["extraction"].items()}, extension=extension,
+                    text_counts={k:len(v) for k,v in plan["extraction"].items()}, probe_sets={'claude':54, 'baru':50},
                     diagnostic_only=True, automatic_training=False, max_process_ccu=CAP, resumed_allowed=False,
                     close_if=dict(minimum_free_matches=10, free_denominator=20, max_c_matches=0,max_asymmetric=0))
     return blob, manifest
@@ -138,7 +135,7 @@ def _stream(name, code, seconds):
 
 def run(folder=OUT):
     manifest = read_report(folder/"manifest.json")
-    blob, expected = build(manifest["extension"])
+    blob, expected = build()
     if manifest != expected or (folder/"blind.zip").read_bytes() != blob:
         raise ValueError("Kode, rencana atau paket tidak cocok.")
     worker = launcher._checked(WORKER,manifest["files"]["repo/tools/p2_l4_worker.py"]).decode()
@@ -180,10 +177,10 @@ def run(folder=OUT):
             print(record,flush=True)
 
 
-def prepare(extension=True,folder=OUT):
+def prepare(folder=OUT):
     if git("status","--porcelain"):
         raise ValueError("Bekukan kode eksperimen di Git dahulu.")
-    blob, manifest = build(extension)
+    blob, manifest = build()
     with tempfile.TemporaryDirectory() as tmp:
         with zipfile.ZipFile(io.BytesIO(blob)) as z:
             z.extractall(tmp)
@@ -199,12 +196,11 @@ def prepare(extension=True,folder=OUT):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("mode",choices=("check","prepare","run-l4"),default="check",nargs="?")
-    parser.add_argument("--claude-only",action="store_true")
     args = parser.parse_args()
     if args.mode == "run-l4":
         run()
     elif args.mode == "prepare":
-        prepare(not args.claude_only)
+        prepare()
     else:
-        blob, lock = build(not args.claude_only)
+        blob, lock = build()
         print(len(blob),lock["probe_pairs"],lock["text_counts"],lock["extraction_prompt"])

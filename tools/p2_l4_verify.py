@@ -76,11 +76,14 @@ def _model(alias, model, hw, pairs, batch):
     loaded, flags = identity["gpu_loaded"], identity["flags"]
     slots = identity["slots"]
     layers = ["33","33"] if alias == ALIASES[0] else ["48" if slots == 2 else "44","63"]
-    requested = "99" if alias == ALIASES[0] else layers[0]
+    full = hw["name"] == "NVIDIA L4" or alias == ALIASES[0]
+    if full and alias == ALIASES[1]:
+        layers = ["63","63"]
+    requested = "99" if full else layers[0]
     if (identity["alias"] != alias or identity["gguf"] != sealion_manifest(alias)
             or any(loaded[k] != hw[k] for k in ("name", "driver", "total_mib"))
             or not 0 <= loaded["free_mib"] < hw["free_mib"] or identity["layers"] != layers
-            or slots not in ((1, 2, 4) if alias == ALIASES[0] else (1, 2))
+            or slots not in ((1, 2, 4) if full else (1, 2))
             or flags[flags.index("--n-gpu-layers")+1] != requested
             or flags[flags.index("--parallel")+1] != str(identity["slots"])
             or flags[flags.index("--ctx-size")+1] != str(CONTEXT * identity["slots"])
@@ -102,12 +105,16 @@ def check_runtime(raw, manifest, ledger):
                     extraction_prompt=manifest["extraction_prompt"], seed=SEED, temperature=0,
                     context=CONTEXT, max_output=MAX_OUTPUT)
     limit = budget_seconds(raw["balance"], max(1.0,raw["hourly"]), raw["cap"])
+    device_ok = hw["name"] in ("Tesla T4", "NVIDIA T4") and hw["free_mib"] >= 14000
+    if ledger.get("platform") == "L4" and ledger.get("cost_policy") == "preflight_reserve_only":
+        device_ok = hw["name"] == "NVIDIA L4" and hw["free_mib"] >= 18000
+        limit = ledger["wall_seconds"]
     if (config != expected or not re.fullmatch("[a-f0-9]{64}", server)
             or raw["diagnostic_only"] is not True or raw["simulated"] is not False
             or raw["human_decision"] is not None or set(raw["models"]) != set(ALIASES)
             or raw["cap"] != manifest["max_process_ccu"] or not 0 <= raw["hourly"] <= 6
             or raw["hourly"] != ledger["active"]["hourly"] or raw["balance"] != ledger["active"]["balance"]
-            or hw["name"] not in ("Tesla T4", "NVIDIA T4") or ledger["gpu"] != hw["name"]
+            or not device_ok or ledger["gpu"] != hw["name"]
             or hw["total_mib"] != ledger["total_mib"] or not 14000 <= hw["free_mib"] <= hw["total_mib"]
             or not 0 < raw["preparation_seconds"] <= raw["elapsed_seconds"] <= limit
             or not math.isclose(raw["estimated_ccu"], raw["elapsed_seconds"] * raw["hourly"] / 3600)):

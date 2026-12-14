@@ -66,7 +66,7 @@ class DeliveryTests(unittest.TestCase):
             self.assertRaises(ValueError, validate_copy, dict(mark,file="../record"),alias)
 
     def files(self):
-        record = dict(bundle="b"*64,worker="w"*64)
+        record = dict(bundle="b"*64,worker="w"*64,server_installer="i"*64)
         data, log = b'{"experiment":1}', b"test\r\n"
         done = dict(record, success=True, raw_sha256=sha(data), run_log_sha256=sha(log))
         return record, {"done.json":json.dumps(done).encode(), "p2-run.log.gz":gzip.compress(log),

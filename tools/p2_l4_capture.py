@@ -10,7 +10,7 @@ import signal
 import subprocess
 import sys
 import tempfile
-from threading import Lock
+from threading import Lock, Event, Thread
 import time
 import zipfile
 
@@ -43,7 +43,27 @@ def capture(vm, root):
         atomic(root / f"{alias}.json", {"file": file.name, "sha": sha, "count": count})
 
     def collect(folder, pairs, alias, settings, identity):
-        result = original_collect(folder, pairs, alias, settings, identity)
+        stop = Event()
+
+        def preserve_directions():
+            saved = 0
+            while not stop.wait(30):
+                paths = sorted(folder.glob("*.json"))
+                if len(paths) < saved+6:
+                    continue
+                rows = {p.stem:json.loads(p.read_bytes()) for p in paths}
+                saved = len(rows)
+                file = root / f"directions-{alias}-{saved}.json"
+                sha = atomic(file, dict(partial=True, alias=alias, identity=identity, settings=settings, rows=rows))
+                atomic(root/f"directions-{alias}.json",dict(file=file.name, sha=sha, count=saved))
+
+        observer = Thread(target=preserve_directions)
+        observer.start()
+        try:
+            result = original_collect(folder, pairs, alias, settings, identity)
+        finally:
+            stop.set()
+            observer.join()
         state.clear()
         state.update(alias=alias, settings=settings, model=result, extractions={}, partial=True)
         snapshot()
@@ -104,10 +124,14 @@ if __name__ == "__main__":
     if phase == "model":
         sys.path.insert(0, str(Path.cwd()))
         from tools import p2_l4_vm as vm
+        from p2_t4_server import COMMIT, install
+        if COMMIT != vm.LLAMA_REV:
+            raise ValueError("Revisi server tidak sesuai.")
+        vm.build_server = install
         capture(vm, BASE)
         vm.run(bundle, *map(float, args))
     elif phase == "supervise":
-        receipt = dict(bundle=bundle, worker=digest(Path(__file__)), success=False)
+        receipt = dict(bundle=bundle, worker=digest(Path(__file__)), server_installer=digest(BASE/"p2_t4_server.py"), success=False)
         try:
             receipt["raw_sha256"] = supervise(bundle, *map(float, args))
             receipt["success"] = True

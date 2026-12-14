@@ -120,13 +120,13 @@ def check_receipt(ledger, receipt, expected, starter):
     if (ledger.get("success") is not True or receipt.get("success") is not True
             or not re.fullmatch("[a-f0-9]{64}", ledger["endpoint_sha256"])
             or any(ledger[k] != v for k, v in expected.items())
-            or any(ledger[k] != receipt[k] for k in ("bundle","worker","raw_sha256","run_log_sha256"))
+            or any(ledger[k] != receipt[k] for k in ("bundle","worker","server_installer","raw_sha256","run_log_sha256"))
             or ledger["after"]["active"] or ledger["after"]["hourly"] or ledger["remaining_endpoints"]
             or ledger["before"]["active"] or ledger["before"]["hourly"] or ledger["active"]["active"] != 1
             or ledger["attempts"] not in (1, 2) or ledger["prior_responses_used"] is not False):
         raise ValueError("Sesi, pekerja, pelepasan atau tanda terima berbeda.")
     args = [ledger["bundle"], str(ledger["active"]["balance"]), str(ledger["active"]["hourly"]), str(ledger["cap"])]
-    invocation = f"worker={ledger['worker']!r}\nargs={args!r}\n"+starter
+    invocation = f"installer={ledger['server_installer']!r}\nworker={ledger['worker']!r}\nargs={args!r}\n"+starter
     if hashlib.sha256(invocation.encode()).hexdigest() != ledger["launch_sha256"]:
         raise ValueError("Perintah awal berbeda.")
 
@@ -150,6 +150,9 @@ def evidence(folder=OUT):
         raise ValueError("Hasil atau sidik log belum terverifikasi.")
     raw = read_report(folder / "raw.json")
     log = (folder / "run.log").read_text(errors="replace").splitlines()
+    from tools.p2_t4_server import TAG as release, COMMIT, ARTIFACT, HASH
+    if f"RELEASE {ARTIFACT} {HASH}" not in log or f"SERVER {release} {COMMIT} T4" not in log:
+        raise ValueError("Versi server tidak disahkan.")
     for a in ALIASES:
         count = manifest["text_counts"][a]
         if (not any(line.startswith(a+" SHA-256 cocok "+sealion_manifest(a)["sha256"]+" ") for line in log)

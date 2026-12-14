@@ -66,9 +66,9 @@ class ProofTests(unittest.TestCase):
         self.assertRaises(ValueError, check)
 
     def test_delivery_receipt_requires_full_verified_release_and_inputs(self):
-        receipt = dict(bundle="b"*64, worker="w"*64, raw_sha256="r"*64, run_log_sha256="l"*64, success=True)
+        receipt = dict(bundle="b"*64, worker="w"*64, server_installer="i"*64, raw_sha256="r"*64, run_log_sha256="l"*64, success=True)
         args = [receipt["bundle"], "15.0", "2.73", "3.0"]
-        launch = f"worker={receipt['worker']!r}\nargs={args!r}\nstart"
+        launch = f"installer={receipt['server_installer']!r}\nworker={receipt['worker']!r}\nargs={args!r}\nstart"
         idle = dict(active=0, hourly=0)
         ledger = dict(receipt, before=idle, after=idle, remaining_endpoints=0, endpoint_sha256="a"*64,
                       attempts=1, prior_responses_used=False, active=dict(active=1, balance=15.0, hourly=2.73),

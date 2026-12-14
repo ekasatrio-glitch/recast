@@ -40,9 +40,9 @@ def offline():
                 simulation_only=dict(real_model=False, judge="always_support", probes=simulation))
 
 
-def diagnostic(raw, ledger, answers):
+def metrics(models, answers):
     from tools import p2_l4_plan as plan
-    results = {a: raw["models"][a]["results"] for a in ALIASES}
+    results = {a: models[a]["results"] for a in ALIASES}
     facts = score_extraction(load(plan.H), answers)
     probes, unsafe, invalid, asymmetric = {}, set(), 0, set()
     for name, rows in _sets().items():
@@ -55,17 +55,21 @@ def diagnostic(raw, ledger, answers):
         probes[name] = dict(by_model=by_model, common=overlap(*(by_model[a] for a in ALIASES)))
     counts = {}
     for a in ALIASES:
-        model = raw["models"][a]
+        model = models[a]
         counts[a] = dict(directions=len(results[a]), calls=sum(len(r["calls"]) for r in results[a].values()),
                          texts=len(answers[a]), finishes=dict(Counter(r["finish"] for r in model["extractions"].values())),
                          invalid_json_or_truncated=sum(v is None for v in answers[a].values()))
     return dict(confirmation=False, training_approval=None, human_decision=None, diagnostic_only=True,
-                manifest_sha256=LOCK, raw_sha256=ledger["raw_sha256"], log_sha256=ledger["run_log_sha256"],
-                settings=raw["settings"], gpu=raw["gpu"], counts=counts, probe_sets=probes, extraction=facts,
+                counts=counts, probe_sets=probes, extraction=facts,
                 candidate=dict(unsafe_ids=sorted(unsafe), asymmetric_ids=sorted(asymmetric),
                                invalid_directions=invalid, provisional_safe=not (unsafe or asymmetric or invalid)),
                 gate=dict(extraction_closed=facts["close_auto"], reasons=facts["close_reasons"],
                           automatic_release=False, human_review_required=True))
+
+
+def diagnostic(raw, ledger, answers):
+    return dict(metrics(raw["models"],answers), manifest_sha256=LOCK, raw_sha256=ledger["raw_sha256"],
+                log_sha256=ledger["run_log_sha256"], settings=raw["settings"], gpu=raw["gpu"])
 
 
 def reconcile(batch, recap, stamps):

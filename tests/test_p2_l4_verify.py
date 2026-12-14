@@ -2,6 +2,7 @@
 from copy import deepcopy
 from pathlib import Path
 import hashlib
+import json
 import tempfile
 import unittest
 
@@ -80,6 +81,21 @@ class ProofTests(unittest.TestCase):
             self.assertRaises(ValueError, proof.check_receipt, dict(ledger, **change), receipt, expected, "start")
         for change in (dict(success=False), dict(run_log_sha256="z"*64)):
             self.assertRaises(ValueError, proof.check_receipt, ledger, dict(receipt, **change), expected, "start")
+
+    def test_recovery_cannot_change_the_endpoint_or_failed_initial_receipt(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            start = folder / "session.json"
+            initial = dict(success=False, endpoint_sha256="a"*64, cleanup_error="network")
+            start.write_text(json.dumps(initial))
+            final = dict(success=True, endpoint_sha256="a"*64, transfer_recovered=True,
+                         initial_session_sha256=proof.file_sha256(start))
+            receipt = folder / "recovery.json"
+            receipt.write_text(json.dumps(final))
+            self.assertEqual(proof.recovered_ledger(folder),final)
+            for change in (dict(endpoint_sha256="b"*64), dict(transfer_recovered=False), dict(cleanup_error="busy")):
+                receipt.write_text(json.dumps(dict(final, **change)))
+                self.assertRaises(ValueError,proof.recovered_ledger,folder)
 
     def test_report_will_not_replace_evidence(self):
         with tempfile.TemporaryDirectory() as directory:

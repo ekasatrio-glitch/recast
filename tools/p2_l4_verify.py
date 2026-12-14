@@ -94,7 +94,7 @@ def _model(alias, model, hw, pairs, batch):
     return {k: extraction(alias, body, outputs[k]) for k, body in batch.items()}
 
 
-def verify(raw, manifest, requests, ledger):
+def check_runtime(raw, manifest, ledger):
     config, hw = raw["settings"], raw["gpu"]
     server = config["server_sha256"]
     expected = dict(bundle=manifest["bundle"], revision=manifest["revision"], llama_cpp=LLAMA_REV,
@@ -112,15 +112,26 @@ def verify(raw, manifest, requests, ledger):
             or not 0 < raw["preparation_seconds"] <= raw["elapsed_seconds"] <= limit
             or not math.isclose(raw["estimated_ccu"], raw["elapsed_seconds"] * raw["hourly"] / 3600)):
         raise ValueError("Identitas, biaya atau konfigurasi VM tidak sesuai.")
+    return hw
+
+
+def verify(raw, manifest, requests, ledger):
+    hw = check_runtime(raw, manifest, ledger)
     pairs = {input_hash(p): p for p in requests["pairs"]}
     return {a: _model(a, raw["models"][a], hw, pairs, requests["extraction"][a]) for a in ALIASES}
 
 
 def check_receipt(ledger, receipt, expected, starter):
     if (ledger.get("success") is not True or receipt.get("success") is not True
-            or not re.fullmatch("[a-f0-9]{64}", ledger["endpoint_sha256"])
+            or ledger["raw_sha256"] != receipt["raw_sha256"]):
+        raise ValueError("Tanda terima hasil belum lengkap.")
+    check_launch(ledger, receipt, expected, starter)
+
+
+def check_launch(ledger, receipt, expected, starter):
+    if (not re.fullmatch("[a-f0-9]{64}", ledger["endpoint_sha256"])
             or any(ledger[k] != v for k, v in expected.items())
-            or any(ledger[k] != receipt[k] for k in ("bundle","worker","server_installer","raw_sha256","run_log_sha256"))
+            or any(ledger[k] != receipt[k] for k in ("bundle","worker","server_installer","run_log_sha256"))
             or ledger["after"]["active"] or ledger["after"]["hourly"] or ledger["remaining_endpoints"]
             or ledger["before"]["active"] or ledger["before"]["hourly"] or ledger["active"]["active"] != 1
             or ledger["attempts"] not in (1, 2) or ledger["prior_responses_used"] is not False):
@@ -131,13 +142,54 @@ def check_receipt(ledger, receipt, expected, starter):
         raise ValueError("Perintah awal berbeda.")
 
 
+def recovered_ledger(folder):
+    path = folder / "session.json"
+    original = read_report(path)
+    if not (folder / "recovery.json").exists():
+        return original
+    ledger = read_report(folder / "recovery.json")
+    if (original.get("success") is not False or ledger.get("transfer_recovered") is not True
+            or file_sha256(path) != ledger["initial_session_sha256"]
+            or any(ledger.get(k) != v for k,v in original.items() if k not in ("success","cleanup_error"))
+            or "cleanup_error" in ledger):
+        raise ValueError("Catatan pemulihan dan sesi awal tidak cocok.")
+    return ledger
+
+
+def check_copies(folder, raw):
+    """Optional transfers are evidence of progress only. They must agree with the final output."""
+    if not (folder/"copies.json").exists():
+        return
+    for stem, mark in read_report(folder/"copies.json").items():
+        alias = stem.removeprefix("directions-")
+        if alias not in ALIASES:
+            raise ValueError("Nama salinan model tidak dikenal.")
+        path = folder / (stem+".partial")
+        part = read_report(path)
+        if (file_sha256(path) != mark["sha"] or part["partial"] is not True
+                or part["alias"] != alias or part["settings"] != raw["settings"]):
+            raise ValueError("Salinan parsial berbeda.")
+        model = raw["models"][alias]
+        if stem == alias:
+            lookup = {v["request_sha256"]:v for v in model["extractions"].values()}
+            stored = {k:v for k,v in model.items() if k not in ("extractions", "extractions_sha256")}
+            if (part["model"] != stored or len(part["extractions"]) != mark["count"]
+                    or any(lookup.get(k) != v for k,v in part["extractions"].items())):
+                raise ValueError("Salinan ekstraksi tidak cocok.")
+        else:
+            if (len(part["rows"]) != mark["count"] or part["identity"] != model["identity"]
+                    or any(r["key"] != k or r["record"] != model["results"].get(k)
+                           or r["digest"] != input_hash([r["record"]]) for k,r in part["rows"].items())):
+                raise ValueError("Salinan arah tidak cocok.")
+
+
 def evidence(folder=OUT):
     from tools import p2_l4_delivery as delivery
     manifest, requests = checked_plan(folder)
     folder = delivery.FOLDER
     if not (folder/"receipt.json").exists():
         raise ValueError("Belum ada tanda terima lengkap. Skor tidak dapat disahkan.")
-    ledger = read_report(folder / "session.json")
+    ledger = recovered_ledger(folder)
     expected = delivery.bundle()
     check_receipt(ledger, read_report(folder/"receipt.json"), expected, delivery.START)
     if (file_sha256(folder/"blind.zip") != expected["bundle"] or ledger["ram_free_mib"] < 8192
@@ -149,6 +201,7 @@ def evidence(folder=OUT):
             or file_sha256(folder / "run.log") != ledger["run_log_sha256"]):
         raise ValueError("Hasil atau sidik log belum terverifikasi.")
     raw = read_report(folder / "raw.json")
+    check_copies(folder,raw)
     log = (folder / "run.log").read_text(errors="replace").splitlines()
     from tools.p2_t4_server import TAG as release, COMMIT, ARTIFACT, HASH
     if f"RELEASE {ARTIFACT} {HASH}" not in log or f"SERVER {release} {COMMIT} T4" not in log:

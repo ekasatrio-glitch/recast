@@ -15,6 +15,7 @@ import unicodedata
 
 from .evaluation import CITATION, chrf, facts, sentences, words
 from .indonesian_alignment import align_phrasing
+from .indonesian_bindings import conflict
 from .indonesian_comparisons import equivalent_comparison
 from .indonesian_counts import count_forms
 from .indonesian_editorial import editorial_match
@@ -193,7 +194,7 @@ def _sentences(text: str) -> list[str]:
 def _citation_claims(text: str) -> list[tuple]:
     """Compare the supported text as well as the order of citation markers."""
     claims = []
-    for sentence in _sentences(text):
+    for index, sentence in enumerate(_sentences(text)):
         start = 0
         for marker in CITATION.finditer(sentence):
             claim = sentence[start:marker.start()]
@@ -202,10 +203,11 @@ def _citation_claims(text: str) -> list[tuple]:
             author = re.search(r"\bmenurut\s+[^,;]+$", claim, flags=re.I)
             if author:
                 claim = author.group()
-            claim = re.split(r"\b(?:membahas|melaporkan|menguraikan)\b", claim, flags=re.I)[-1]
-            # A reporting verb may be shared by parallel clauses.
-            terms = sorted(w for w in _terms(claim) if w != "menilai")
-            claims.append((re.sub(r"\s", "", marker.group()), terms, _quantities(claim)))
+            # The subject, time or negation before "melaporkan" is part of
+            # the cited claim. A later sentence can repeat precisely the same
+            # predicate. Reordering requires a separate whole-claim match.
+            claims.append((index, re.sub(r"\s", "", marker.group()),
+                           sorted(_terms(claim)), _quantities(claim)))
             start = marker.end()
     return claims
 
@@ -288,6 +290,16 @@ def _roles(text: str) -> dict:
 
 
 def _changed_roles(ref: str, draft: str) -> bool:
+    # Canonicalisation turns "melakukan pemeriksaan" into "memeriksa".
+    # The term comparison also recognises a nominal passive expression,
+    # but the same person cannot switch from examiner to examinee.
+    actions = {"pemeriksaan": "memeriksa", "pengukuran": "mengukur",
+               "penilaian": "menilai", "evaluasi": "mengevaluasi"}
+    for a, b in ((ref, draft), (draft, ref)):
+        for subject, noun in re.findall(
+                r"(?:^|[.,;] )([\w -]+?) menjalani (pemeriksaan|pengukuran|penilaian|evaluasi)\b", a.lower()):
+            if re.search(rf"(?:^|[.,;] ){re.escape(subject)} {actions[noun]}\b", b.lower()):
+                return True
     left, right = _roles(ref), _roles(draft)
     for verb in left.keys() & right.keys():
         if left[verb] and right[verb]:
@@ -463,11 +475,26 @@ def assess_pair(original: str, ai: str, *, approved_copy: bool = False) -> PairD
     return result
 
 
-_VETO = {"comparison_changed", "role_binding", "modifier_binding", "measurement_binding",
+_VETO = {"negation_binding", "comparison_changed", "role_binding", "modifier_binding", "measurement_binding",
          "ambiguous_actor", "route_binding", "population_binding", "relation_binding"}
 
 
 _FRAME = re.compile(r"^(?:dalam hal ini, |perlu (?:dicatat|dikemukakan|diketahui) bahwa )", re.I)
+_CITED_CLAIM = re.compile(rf"([\w %–-]+(?:, [\w %–-]+)?) ({CITATION.pattern})\.?")
+
+
+def _same_reference(a, b):
+    """Expose one claim to the ordered parsers with its attribution fixed.
+
+    Never remove internal citations, cross a sentence boundary, or infer
+    the scope of a trailing citation on coordinated claims.
+    """
+    left, right = _CITED_CLAIM.fullmatch(a), _CITED_CLAIM.fullmatch(b)
+    if (left and right and left[2] == right[2] and
+            not re.search(r"\b(?:dan|atau|serta|sedangkan|tetapi|namun|sehingga|karena|bahwa)\b",
+                          left[1] + " " + right[1], re.I)):
+        return left[1], right[1]
+    return a, b
 
 
 def _framed_copy(text, other):
@@ -512,11 +539,12 @@ def _assess_forms(ref, draft, decision, *, paragraph=True):
         return decision("accept", "independent_observations")
     if Counter(_IDENTIFIER.findall(ref)) != Counter(_IDENTIFIER.findall(draft)):
         return result
-    if equivalent_comparison(ref, draft):
+    claim_a, claim_b = _same_reference(ref, draft)
+    if equivalent_comparison(claim_a, claim_b):
         return decision("accept", "comparison_aligned")
-    if observations_match(ref, draft):
+    if observations_match(claim_a, claim_b):
         return decision("accept", "observations_aligned")
-    if editorial_match(ref, draft, unchanged):
+    if editorial_match(claim_a, claim_b, unchanged):
         return decision("accept", "editorial_alignment")
     if reports_match(ref, draft, unchanged):
         return decision("accept", "reports_aligned")
@@ -541,6 +569,13 @@ def _reversed_comparison(ref, draft):
     first, second = _PIVOT.split(ref), _PIVOT.split(draft)
     if len(first) != len(second) or len(first) < 2:
         return False
+    # Although a single correlation is symmetric, "korelasi A dengan B
+    # ... daripada korelasinya dengan C" reuses A in the second comparison.
+    # A and B cannot trade places even if all three names are preserved.
+    if re.search(r"\b(?:korelasi|hubungan|asosiasi)nya dengan\b", ref + " " + draft, re.I):
+        anchor = r"\b(?:korelasi|hubungan|asosiasi) ([\w -]+?) dengan\b"
+        if re.findall(anchor, ref.lower()) != re.findall(anchor, draft.lower()):
+            return True
     # This runs only after the complete token multisets agree. At any pivot,
     # a surplus on the left must therefore be a deficit on the right.
     delta = Counter()
@@ -569,8 +604,11 @@ def _exchanged_terms(ref, draft):
             diff = [(x, y) for x, y in zip(left, right) if x != y]
             if len(diff) == 2 and diff[0] == diff[1][::-1]:
                 return True
+        # Moving a leading adjunct can add or remove a comma. Compare the
+        # arguments on each side of a shared boundary even in that case.
         for pivot in set(left) & set(right):
-            if not (pivot in {"dari", "dengan", "terhadap", "kepada", "ke", "tanpa", "dibandingkan"}
+            if not (pivot in {"dari", "dengan", "terhadap", "kepada", "ke", "tanpa", "dibandingkan",
+                              "tetapi", "namun", "sedangkan", "dan", "serta", "sebagai", "hingga", "sampai"}
                     or (len(pivot) > 5 and pivot.startswith(("mem", "men", "meng", "di")))):
                 continue
             if pivot in {"diduga", "diperkirakan", "diketahui", "dianggap"}:
@@ -601,6 +639,9 @@ def _screen(ref, draft, decision):
     q1, q2 = _quantities(ref), _quantities(draft)
     if Counter(q1) != Counter(q2):
         return decision("reject", "quantity_changed")
+    binding = conflict(ref, draft)
+    if binding:
+        return decision("review", binding)
     if q1 != q2 or len(_RANGE.findall(ref)) != len(_RANGE.findall(draft)):
         return decision("review", "value_binding")
     if re.findall(r"[<>≤≥]", ref) != re.findall(r"[<>≤≥]", draft):

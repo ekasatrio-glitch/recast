@@ -67,10 +67,20 @@ _EDITS = (
     (r"sudah (?=di[a-z]+)", "telah "),
     (r"sesudah", "setelah"),
     (r"ketika", "saat"),
+    (rf"(pada|selama|sejak|hingga) bulan (?={_MONTH}\b)", r"\1 "),
+    (r"(lebih (?:tinggi|rendah|besar|kecil|lama|singkat|sering|jarang) (?:pada|di) [\w-]+(?: [\w-]+){0,3}) "
+     r"jika dibandingkan dengan ", r"\1 daripada "),
+    (rf"(hanya (?:dilakukan|dilaksanakan|tersedia) di {_COUNT} "
+     r"(?:lokasi|pusat|sekolah|klinik|puskesmas|rumah sakit|desa|wilayah)) saja$", r"\1"),
+    (rf"({_PERSON}) (tidak |belum )?diwajibkan (?=(?:me[a-z]+|ber[a-z]+|hadir)\b)", r"\1 \2wajib "),
+    (r"berkisar antara (\d+(?:[.,]\d+)? [A-Za-z°μ/]+) dan (\d+(?:[.,]\d+)? [A-Za-z°μ/]+)",
+     r"berkisar dari \1 hingga \2"),
     (r"(?:setiap|tiap) (?:pekan|minggu)", "setiap minggu"),
     (r"(?:setiap|tiap) (hari|bulan|tahun|jam|menit)", r"setiap \1"),
     (rf"({_COUNT}) kali (?:seminggu|sepekan|per minggu|per pekan)", r"\1 kali per minggu"),
     (rf"({_COUNT}) kali (?:sehari|per hari)", r"\1 kali per hari"),
+    (rf"^((?:pengamatan|pengukuran|pemeriksaan|pemantauan)(?: [\w-]+){{0,6}}) berlangsung "
+     rf"(?={_COUNT} kali per (?:hari|minggu)\b)", r"\1 dilakukan "),
     (rf"^(?:ada|terdapat) ({_COUNT} {_PERSON}) yang (?=(?:tidak |belum |masih )?(?:hadir|kembali|me[a-z]+|di[a-z]+)\b)", r"\1 "),
     (r"pasca-?(tindakan|operasi|pembedahan|persalinan|intervensi|terapi|perawatan|imunisasi|pelatihan|evaluasi)",
      r"setelah \1"),
@@ -144,6 +154,9 @@ def _report(text):
         r"\1 menunjukkan bahwa ", text,
     )
     text = re.sub(rf"^hasil ({source}) (?:menunjukkan|memperlihatkan) bahwa ", r"\1 menunjukkan bahwa ", text)
+    text = re.sub(r"^(?:hasil )?(analisis (?:korelasi|regresi|bivariat|multivariat)) "
+                  r"(?:menunjukkan|memperlihatkan) (?:adanya )?(?=(?:hubungan|asosiasi|korelasi)\b)",
+                  r"\1 menunjukkan ", text)
     text = re.sub(rf"^menurut ((?:laporan|artikel|{_STUDY})(?: [\w-]+){{0,3}} \[\d+\]), (?=[\w -]+$)",
                   r"\1 menyebutkan bahwa ", text)
     cited = re.fullmatch(r"menurut kesimpulan ([\w -]+) (\[\d+(?:, ?\d+)*\]), ([\w -]+)", text)
@@ -162,6 +175,21 @@ def _report(text):
 
 def _association(text):
     """Keep the restricted population and adjustment on their original findings."""
+    # Compare two correlations that share one variable. Keep the common
+    # variable separate from both comparands and preserve the direction.
+    strength = re.fullmatch(
+        r"korelasi ([\w -]+?) dengan ([\w -]+?) lebih (kuat|lemah) daripada korelasinya dengan ([\w -]+)", text,
+    )
+    if strength and not _SCOPE.search(text) and text.count(" dengan ") == 2:
+        return f"{strength[1]} berkorelasi lebih {strength[3]} dengan {strength[2]} daripada dengan {strength[4]}"
+    # Lack of a significant difference is distinct from absence of a
+    # difference. Require both negative and significance markers.
+    comparison = re.fullmatch(
+        r"tidak (?:terdapat|ada) perbedaan (?:yang )?(?:bermakna|signifikan) (?:dalam|pada) "
+        r"([\w -]+) antara kedua (kelompok|sekolah|klinik|lokasi|pusat|rumah sakit)", text,
+    )
+    if comparison and not _SCOPE.search(comparison[1]):
+        return f"{comparison[1]} tidak berbeda secara bermakna antara kedua {comparison[2]}"
     pair = re.fullmatch(
         r"hanya pada ((?:kelompok|pasien|peserta|subjek) [\w -]+?) (ditemukan|terlihat|teramati) "
         r"((hubungan|asosiasi|korelasi) antara [\w -]+ dan [\w -]+)\. "
@@ -195,6 +223,23 @@ def _association(text):
 
 def _conditions(text):
     """Recover a condition on a population or two independent exclusions."""
+    # "Only those aged ..." is a necessary condition, never a promise
+    # that everybody meeting the threshold actually participated.
+    restricted = re.fullmatch(
+        rf"hanya ({_PERSON}|siswa|mahasiswa|pekerja|ibu|lansia) (?:yang )?"
+        r"(berusia (?:kurang dari|lebih dari|minimal|maksimal) \d+ (?:bulan|tahun)) "
+        rf"yang diikutsertakan dalam ({_STUDY}(?: ini| tersebut)?)", text,
+    )
+    if restricted:
+        return f"{restricted[3]} hanya mengikutsertakan {restricted[1]} {restricted[2]}"
+    # Keep the negation on the whole population. Reject an embedded
+    # relative clause, where deleting "yang" could change the denominator.
+    none = re.fullmatch(
+        rf"tidak ada satu pun dari (\d+ (?:{_PERSON}|sampel|spesimen|berkas|dokumen|sekolah|klinik)"
+        r"(?: [\w-]+){0,3}) yang ((?:me[a-z]+|di[a-z]+|hadir)(?: [\w-]+){0,7})", text,
+    )
+    if none and text.count(" yang ") == 1 and not _SCOPE.search(none[1] + " " + none[2]):
+        return f"tidak satu pun dari {none[1]} {none[2]}"
     # In a per-person selection rule, keep the quantified condition and
     # require an explicit reference to the same kind of record.
     rule = re.fullmatch(
@@ -216,8 +261,47 @@ def _conditions(text):
     return text
 
 
+def _subtraction(text):
+    """Align 'subtract X from Y' with 'Y minus X' for one named difference."""
+    frame = (r"(?:(?:pada|untuk) (?:tiap|setiap) ([\w-]+(?: [\w-]+){0,2}), )?"
+             r"(peneliti|kami|tim|petugas) menghitung selisih ([\w-]+(?: [\w-]+){0,3}) dengan ")
+    # Each operand repeats the same quantity and has its own explicit
+    # owner. A further preposition may instead introduce the data source.
+    owner = r"([\w-]+(?: [\w-]+){0,3})"
+    action = re.fullmatch(rf"{frame}mengurangkan \3 {owner} dari \3 {owner}", text)
+    formula = re.fullmatch(rf"{frame}rumus \3 {owner} dikurangi \3 {owner}", text)
+    if not (action or formula) or _SCOPE.search(text) or text.count(" dari ") != int(bool(action)):
+        return text
+    unit, agent, measure, x, y = (action or formula).groups()
+    if action:
+        x, y = y, x
+    prefix = f"untuk setiap {unit}, " if unit else ""
+    return f"{prefix}{agent} menghitung selisih {measure} dengan rumus {measure} {x} dikurangi {measure} {y}"
+
+
 def _frames(text):
     """Reconstruct a predication with two delimited arguments."""
+    inventory = re.fullmatch(
+        r"dalam ((?:kuesioner|formulir|angket|daftar|instrumen)(?: ini| tersebut)?) terdapat "
+        r"(\d+ (?:butir|pertanyaan|kolom|pernyataan|item) [\w -]+)", text,
+    )
+    if inventory and not re.search(r"\b(?:yang|atau|tetapi|hanya|jika|bila)\b", inventory[2]):
+        return f"{inventory[1]} berisi {inventory[2]}"
+    basis = re.fullmatch(r"([\w -]+) (?:menjadi|merupakan) dasar penentuan ([\w -]+)", text)
+    if basis and not _SCOPE.search(text) and not re.search(r"\b(?:yang|oleh|untuk|berdasarkan)\b", text):
+        return f"{basis[2]} ditentukan berdasarkan {basis[1]}"
+    inclusion = re.fullmatch(
+        rf"(\d+ (?:{_PERSON}|keluarga|rumah tangga|sekolah|klinik|berkas|sampel)(?: [\w-]+){{0,8}}) "
+        rf"tercakup dalam ({_STUDY} (?:ini|tersebut))", text,
+    )
+    if inclusion and not _SCOPE.search(text):
+        return f"{inclusion[2]} mencakup {inclusion[1].replace(' dengan akses ke ', ' yang memiliki akses ke ')}"
+    complaint = re.fullmatch(
+        rf"keluhan ((?:nyeri|sakit|pusing|batuk|sesak|lelah|mual|demam)\b[\w -]*) dilaporkan oleh "
+        rf"(\d+ (?:{_PERSON}|ibu|lansia|pekerja))", text,
+    )
+    if complaint and not _SCOPE.search(text) and not re.search(r"\b(?:yang|oleh|dari)\b", complaint[1]):
+        return f"{complaint[2]} mengeluhkan {complaint[1]}"
     text = re.sub(rf"^tujuan ({_STUDY}(?: [\w-]+){{0,3}}) adalah (?:untuk )?(?=me\w+)", r"\1 bertujuan ", text)
     text = re.sub(rf"^({_STUDY}(?: [\w-]+){{0,3}} bertujuan) untuk (?=me\w+)", r"\1 ", text)
     # The recipient of consent and the person giving it are not interchangeable.
@@ -285,6 +369,13 @@ def _frames(text):
 
 
 def _nominal(text):
+    interval = re.fullmatch(
+        r"(pemantauan|pengukuran|pencatatan|penilaian|pemeriksaan) "
+        r"((?:perubahan|skor|kadar|suhu|tekanan|berat|tinggi|nilai|durasi|frekuensi) [\w -]+) "
+        r"berlangsung ((?:hingga|sampai|sejak|selama) [\w -]+)", text,
+    )
+    if interval and not _SCOPE.search(text) and not re.search(r"\b(?:yang|oleh|untuk)\b", interval[2]):
+        return f"{interval[2]} {_EVENTS[interval[1]][1]} {interval[3]}"
     nominal = re.fullmatch(
         rf"(?:proses )?({_EVENT}) (?:terhadap )?([\w -]+?) ({_MODAL})dilakukan( [\w -]+)?", text,
     )
@@ -382,7 +473,8 @@ def _timing(text):
 def _voice(text, opposite):
     """Use the other clause to establish the exact extent of the agent."""
     passive = re.fullmatch(
-        rf"([\w -]+?) ({_MODAL})(di[a-z]{{3,}}|diberi (?:kode|label|nomor)) ((?:secara [\w-]+ )?)oleh ([\w -]+)", text,
+        rf"([\w -]+?) ({_MODAL})(di[a-z]{{3,}}|diberi (?:kode|label|nomor)) ((?:secara [\w-]+ )?)oleh "
+        rf"(\d+% {_PERSON}(?: [\w -]+)?|[\w -]+)", text,
     )
     if not passive:
         # The agent can immediately follow a di-verb without "oleh".
@@ -472,13 +564,14 @@ def _normalize(text):
     text = _methods(text)
     text = _timing(text)
     text = _findings(text)
+    text = _subtraction(text)
     text = re.sub(r"(^|, )sebanyak (?=\d)", r"\1", text)
     text = re.sub(r"(^|, )terdapat (" + _COUNT + r" [\w -]+) yang belum lengkap$", r"\1\2 belum lengkap", text)
     text = re.sub(r"\bmasih belum lengkap\b", "belum lengkap", text)
     # Move one complete time, place or study adjunct only within a single
     # uncoordinated assertion. Don't move it across embedded predicates.
     front = re.fullmatch(
-        r"((?:saat|selama|sebelum|setelah|pada|di|dalam) [\w -]+), ([\w -]+)", text,
+        r"((?:saat|selama|sebelum|setelah|pada|di|dalam) [\w -]+), ((?:\d+% )?[\w °-]+)", text,
     )
     if front:
         main = _lower_initial(front[2])

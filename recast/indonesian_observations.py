@@ -7,6 +7,7 @@ distinguishing context) or an unparsed clause makes the parse unavailable.
 
 from __future__ import annotations
 
+from decimal import Decimal
 import re
 
 from .evaluation import sentences
@@ -499,6 +500,132 @@ def _summary(text):
     return metric, owner[1] if owner else "", {first: value, second: other}
 
 
+def _restricted_summary(text):
+    """Attach a sole selection criterion to the statistic it restricts.
+
+    Keep the data source and the full selected population as two separate
+    keys. Either may otherwise be confused with the metric or its owner.
+    """
+    source = rf"((?:data|catatan|rekam medis|laporan|register|registri|hasil survei) {_WORDS})"
+    subset = rf"((?:{_PERSON}|sampel|berkas|resep|kunjungan|kasus|laporan|spesimen) yang {_WORDS})"
+    explicit = re.fullmatch(
+        rf"(?:berdasarkan|menurut) {source}, (.+)\. perhitungan hanya mencakup {subset}", text,
+    )
+    front = re.fullmatch(rf"(?:untuk|pada) {subset} saja, {source} menunjukkan bahwa (.+)", text)
+    if explicit:
+        origin, claim, population = explicit.groups()
+    elif front:
+        population, origin, claim = front.groups()
+    else:
+        return None
+    if (_UNSAFE.search(origin + " " + population)
+            or re.search(r"\b(?:dan|serta|yang .* yang)\b", population)):
+        return None
+    summary = _summary(claim)
+    if summary:
+        return origin, population, summary
+    return None
+
+
+_PERCENT = r"\d{1,3}(?:\.\d{1,6})?"
+
+
+def _estimated_rate(text):
+    """Bind a rate, its certainty and any confidence interval to one cohort."""
+    study = r"(survei|studi|penelitian)"
+    cohort = rf"(\d+ {_WORDS})"
+    metric = rf"((?:prevalensi|proporsi|persentase|insidensi) {_WORDS})"
+    estimate = rf"({_PERCENT})%"
+    interval = rf"interval kepercayaan {estimate} (?:sebesar )?({_PERCENT})[–-]{estimate}"
+    expanded = re.fullmatch(
+        rf"{study} (?:mencakup|melibatkan) {cohort}\. {metric} pada kelompok (?:ini|tersebut) "
+        rf"(diperkirakan )?(?:adalah |sebesar )?{estimate}(?: dengan {interval})?", text,
+    )
+    compact = re.fullmatch(
+        rf"(perkiraan )?{metric} berdasarkan {study} terhadap {cohort} "
+        rf"(?:adalah|sebesar) {estimate}(?: \({interval}\))?", text,
+    )
+    if expanded:
+        origin, population, name, uncertain, value, confidence, low, high = expanded.groups()
+    elif compact:
+        uncertain, name, origin, population, value, confidence, low, high = compact.groups()
+    else:
+        return None
+    if (_UNSAFE.search(population + " " + name)
+            or re.search(r"\b(?:dan|serta|yang|berdasarkan|kelompok)\b", population + " " + name)
+            or Decimal(value) > 100):
+        return None
+    if confidence and not (0 < Decimal(confidence) < 100
+                           and 0 <= Decimal(low) <= Decimal(value) <= Decimal(high) <= 100):
+        return None
+    return origin, population, name, bool(uncertain), value, confidence, low, high
+
+
+def _site_rates(text):
+    """Compare two independently located percentages with a stated source.
+
+    An explicit higher/lower conclusion may replace enumeration only if
+    both percentages are still given, and both support that ordering.
+    """
+    source = rf"((?:sensus|survei|laporan|registri|data|catatan)(?: {_WORDS})?(?: \d{{4}})?)"
+    initial = re.fullmatch(rf"(?:menurut|berdasarkan) {source}, (.+)", text)
+    final = re.fullmatch(rf"(.+)\. (?:angka|data) tersebut berasal dari {source}", text)
+    if initial:
+        origin, claim = initial.groups()
+    elif final:
+        claim, origin = final.groups()
+    else:
+        origin, claim = "", text
+    site = rf"(di (?:[Dd]esa|[Kk]ota|[Kk]linik|[Pp]uskesmas|[Uu]nit|[Rr]umah [Ss]akit) {_LABEL}|pada {_GROUP})"
+    level = rf"({_PERCENT})%"
+    category = rf"({_POPULATION_NOUN})"
+    description = re.fullmatch(
+        rf"{site}, {level} {category} ({_WORDS}), sedangkan {site} proporsinya {level}", claim,
+    )
+    comparison = re.fullmatch(
+        rf"proporsi {category} yang ({_WORDS}) lebih (tinggi|rendah) {site} \({level}\) "
+        rf"(?:daripada|dibandingkan dengan) {site} \({level}\)", claim,
+    )
+    if description:
+        first, x, pool, predicate, second, y = description.groups()
+    elif comparison:
+        pool, predicate, direction, first, x, second, y = comparison.groups()
+        if (direction == "tinggi") != (Decimal(x) > Decimal(y)):
+            return None
+    else:
+        return None
+    if (first == second or Decimal(x) == Decimal(y) or max(Decimal(x), Decimal(y)) > 100
+            or _UNSAFE.search(predicate) or re.search(r"\b(?:yang|dan|serta|di|pada)\b", predicate)):
+        return None
+    return origin, pool, predicate, {first: x, second: y}
+
+
+def _reviewed_records(text):
+    """Keep an attributed record review separate from the finding it contains."""
+    actor = (r"((?:[A-Za-z][a-z-]+(?: dan [A-Z][a-z-]+)? \((?:19|20)\d{2}[a-z]?\))"
+             r"|peneliti|tim(?: peneliti)?|kami|petugas)")
+    records = rf"(\d{{1,9}}) (rekam medis|berkas|laporan|dokumen)( {_WORDS})?"
+    content = rf"((?:kadar|nilai|skor|hasil|tanggal|jenis|status|riwayat|diagnosis) {_WORDS})"
+    expanded = re.fullmatch(
+        rf"{actor} menelaah {records}\. {content} (tidak )?tercantum dalam (\d{{1,9}}) \3 tersebut", text,
+    )
+    compact = re.fullmatch(
+        rf"dari {records} yang ditelaah (?:oleh )?{actor}, (\d{{1,9}}) (tidak )?memuat "
+        rf"(?:hasil pemeriksaan (?=kadar ))?{content}", text,
+    )
+    if expanded:
+        reviewer, total, document, topic, item, negative, n = expanded.groups()
+    elif compact:
+        total, document, topic, reviewer, n, negative, item = compact.groups()
+    else:
+        return None
+    context = (topic or "") + " " + item
+    if (int(n) > int(total) or not int(total) or _UNSAFE.search(context)
+            or re.search(r"\b(?:yang|dan|serta|oleh|dalam|untuk)\b", context)):
+        return None
+    return reviewer[:1].lower() + reviewer[1:], total, document, topic, item, negative, n
+
+
 def _duration(text):
     event = r"(?:wawancara|konsultasi|operasi|pemeriksaan|pengukuran|penilaian|prosedur|terapi|sesi)"
     quantity = rf"({_NUMBER})(?:–| (?:hingga|sampai|dan) )({_NUMBER}) (detik|menit|jam|hari)"
@@ -515,6 +642,41 @@ _DIRECTION = {
     "bertambah": "naik", "meningkat": "naik", "naik": "naik", "peningkatan": "naik", "kenaikan": "naik",
     "berkurang": "turun", "menurun": "turun", "turun": "turun", "penurunan": "turun",
 }
+
+
+def _percentage_points(text):
+    """Require both dated percentages and the same exact absolute change.
+
+    Never infer a missing value, convert a relative percentage, or treat a
+    discrepancy as rounding. The two explicit directions must agree.
+    """
+    when = rf"((?i:{_MONTH})(?: \d{{4}})?|{_TIME})"
+    metric = rf"((?:proporsi|prevalensi|persentase|cakupan|insidensi) {_WORDS})"
+    trend = r"(naik|turun|meningkat|menurun|berkurang|bertambah)"
+    level = rf"({_PERCENT})%"
+    difference = rf"(?:sebesar )?({_PERCENT}) poin persentase"
+    separate = re.fullmatch(
+        rf"{metric} {trend} dari {level} pada {when} menjadi {level} pada {when}\. "
+        rf"(kenaikan|peningkatan|penurunan) (?:ini|tersebut) {difference}", text,
+    )
+    joint = re.fullmatch(
+        rf"antara {when} dan {when}, {metric} {trend} {difference}, dari {level} menjadi {level}", text,
+    )
+    if separate:
+        name, verb, start, first, end, last, noun, delta = separate.groups()
+        if _DIRECTION[verb] != _DIRECTION[noun]:
+            return None
+    elif joint:
+        first, last, name, verb, delta, start, end = joint.groups()
+    else:
+        return None
+    if first == last or _UNSAFE.search(name) or re.search(r"\b(?:dan|serta|antara)\b", name):
+        return None
+    change = Decimal(end) - Decimal(start)
+    expected = Decimal(delta) if _DIRECTION[verb] == "naik" else -Decimal(delta)
+    if change and change == expected and max(Decimal(start), Decimal(end)) <= 100:
+        return name, (first, start), (last, end), _DIRECTION[verb], delta
+    return None
 
 
 def _transition(text):
@@ -539,6 +701,41 @@ def _transition(text):
     if not _UNSAFE.search(name):
         return owner, name, _DIRECTION[change], (start, x), (end, y)
     return None
+
+
+def _paired_transitions(text):
+    """Compare two trajectories reported by group or by time.
+
+    A shared direction must be explicit in both forms. Assign the baseline
+    and endpoint separately by group, never by their order of appearance.
+    """
+    frame = r"(penelitian|studi|program|pengamatan|pemantauan)"
+    change = r"(naik|turun|meningkat|menurun|berkurang|bertambah)"
+    amount = rf"({_VALUE})"
+    owner = rf"({_GROUP})"
+    measure = rf"(rerata|median) ({_WORDS})"
+    trajectory = rf"dari {amount} menjadi {amount} pada {owner}"
+    rows = re.fullmatch(
+        rf"dari awal hingga akhir {frame}, {measure} {change} {trajectory} dan {trajectory}", text,
+    )
+    if rows:
+        period, statistic, metric, direction, a, b, first, c, d, second = rows.groups()
+        initial = _mapping(((first, a), (second, c)))
+        final = _mapping(((first, b), (second, d)))
+    else:
+        columns = re.fullmatch(
+            rf"pada awal {frame}, {measure} {owner} (?:adalah )?{amount} dan {owner} (?:adalah )?{amount}\. "
+            rf"pada akhir \1, \2 tersebut {change} menjadi {amount} pada {owner} dan {amount} pada {owner}", text,
+        )
+        if not columns:
+            return None
+        period, statistic, metric, first, a, second, c, direction, b, x, d, y = columns.groups()
+        initial = _mapping(((first, a), (second, c)))
+        final = _mapping(((x, b), (y, d)))
+    if (not initial or not final or initial.keys() != final.keys() or _UNSAFE.search(metric)
+            or re.search(r"\b(?:yang|pada|dari|untuk|dan|kelompok|grup|kohort|lengan)\b", metric)):
+        return None
+    return period, statistic, metric, _DIRECTION[direction], initial, final
 
 
 def _changes(text):
@@ -600,6 +797,83 @@ _POPULATION_NOUN = (r"(?:pasien|peserta|subjek|responden|anak|bayi|remaja|lansia
                     r"petugas|relawan|berkas|laporan|kunjungan|sampel|kasus)")
 
 
+def _partitive(text):
+    """Bind 'M orang' to an explicit human denominator, never to an event.
+
+    Compact fractions have no comma separating the two predicates. Only
+    accept a short, delimited population qualifier in that construction.
+    """
+    people = (r"(?:pasien|peserta|subjek|responden|pria|perempuan|laki-laki|"
+              r"anak|remaja|lansia|balita|ibu|siswa|mahasiswa|pekerja|guru|perawat|dokter)")
+    cohort = (rf"(\d{{1,9}}) ({people})"
+              r"(?: (perempuan|laki-laki|dewasa|yang di[a-z]+|yang menjalani [a-z-]+|peserta survei))?")
+    finding = (r"(?:(?:masih|pernah|tidak|belum|telah) )?"
+               r"(?:me[a-z]+|di[a-z]+|ber[a-z]+|bekerja|hadir|absen)(?: [\w-]+){0,12}")
+    quantity = r"(\d{1,9})(?: (orang|anak))?"
+    front = re.fullmatch(rf"(?:dari|di antara) {cohort}, (?:sebanyak )?{quantity} ({finding})", text)
+    compact = re.fullmatch(rf"(?:sebanyak )?{quantity} dari {cohort} ({finding})", text)
+    if front:
+        total, pool, condition, n, unit, predicate = front.groups()
+    elif compact:
+        n, unit, total, pool, condition, predicate = compact.groups()
+    else:
+        return None
+    if (int(n) > int(total) or not int(total) or (unit == "anak" and pool not in {"balita", "anak"})
+            or re.search(r"\b(?:yang|atau|dan|serta|tetapi|hanya|kecuali|jika|karena|sehingga|dari)\b", predicate)):
+        return None
+    if condition == "peserta survei":
+        condition = "yang disurvei"
+    predicate = re.sub(r"^berprofesi sebagai ", "bekerja sebagai ", predicate)
+    predicate = re.sub(r"^mendapat rujukan untuk ", "dirujuk untuk ", predicate)
+    predicate = re.sub(r"^(mengikuti|menghadiri) seluruh sesi\b", r"\1 semua sesi", predicate)
+    return total, pool, condition, n, unit == "anak", predicate
+
+
+def _by_group(text):
+    """Read two fractions with the same outcome, expanded or coordinated.
+
+    Anaphoric 'di antaranya' must immediately follow the group size.
+    Keep numerator, denominator, population and outcome on the same row.
+    """
+    count = r"(\d{1,9})"
+    event = rf"((?:mengalami|melaporkan|mengikuti|menjalani|mengundurkan|menyelesaikan) {_WORDS})"
+    row = rf"{count} dari {count} ({_PERSON}) ({_GROUP})"
+    joined = re.fullmatch(rf"(?:sebanyak )?{row} dan {row} {event}", text)
+    if joined:
+        rows = [joined.group(1, 2, 3, 4), joined.group(5, 6, 7, 8)]
+        outcome = joined[9]
+    else:
+        expanded = re.fullmatch(
+            rf"({_GROUP}) terdiri atas {count} ({_PERSON})\. {count} di antaranya {event}\. "
+            rf"(?:dalam|pada) ({_GROUP}), {count} dari {count} ({_PERSON}) \5", text,
+        )
+        if not expanded:
+            return None
+        rows = [expanded.group(4, 2, 3, 1), expanded.group(7, 8, 9, 6)]
+        outcome = expanded[5]
+    if (_UNSAFE.search(outcome) or re.search(r"\b(?:yang|dan|serta|pada|dalam|di|untuk)\b", outcome)
+            or rows[0][2] != rows[1][2] or any(not int(d) or int(n) > int(d) for n, d, _, _ in rows)):
+        return None
+    return _mapping((group, (n, d, population, outcome)) for n, d, population, group in rows)
+
+
+def _share(text):
+    """Match a percentage with its whole denominator and its subgroup."""
+    age = r"(kelompok usia \d+[–-]\d+ (?:tahun|bulan))"
+    share = rf"(\d+(?:\.\d+)?% dari (?:seluruh|semua) {_PERSON} yang {_WORDS})"
+    active = re.fullmatch(rf"{age} mencakup {share}", text)
+    reverse = re.fullmatch(rf"(?:sebanyak )?{share} berada dalam {age}", text)
+    if active or reverse:
+        return active.groups() if active else reverse.group(2, 1)
+    people = rf"({_PERSON} (?:dengan|tanpa) {_WORDS})"
+    visits = rf"(\d+(?:\.\d+)?% dari (?:seluruh|semua) kunjungan ke {_WORDS})"
+    active = re.fullmatch(rf"{people} menyumbang {visits}", text)
+    reverse = re.fullmatch(rf"(?:sebanyak )?{visits} dilakukan oleh {people}", text)
+    if active or reverse:
+        return active.groups() if active else reverse.group(2, 1)
+    return None
+
+
 def _frequency(text):
     """Match an explicit count or proportion to a predicative sentence.
 
@@ -641,7 +915,9 @@ def observations_match(a: str, b: str) -> bool:
     if any(len(s) > 1000 or not re.search(r"\d", s) for s in (a, b)):
         return False
     first, second = _plain(a), _plain(b)
-    for parse in (_frequency, _levels, _events, _cohort, _count_table, _summary, _duration, _model_estimates, _changes, _transition):
+    for parse in (_frequency, _partitive, _by_group, _share, _levels, _events, _cohort, _count_table,
+                  _summary, _restricted_summary, _estimated_rate, _percentage_points, _site_rates, _reviewed_records,
+                  _duration, _model_estimates, _changes, _transition, _paired_transitions):
         left = parse(first)
         if left is not None and left == parse(second):
             return True

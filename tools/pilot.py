@@ -19,6 +19,7 @@ from recast.llm import LocalModel, ModelError  # noqa: E402
 from recast.medical import _engine  # noqa: E402
 from recast.pair_checks import assess_pair  # noqa: E402
 from recast.pipeline import ENGINE_FINGERPRINT  # noqa: E402
+from tools.colab_setup import sealion_manifest  # noqa: E402
 from tools.corpus_overlap import find_conflicts  # noqa: E402
 from tools.pair_data import (  # noqa: E402
     generation_complete, index_rows, input_hash, jsonl, load, read_inventory, read_report,
@@ -341,20 +342,20 @@ def baseline(source: Path, directory: Path, out: Path, *, sea_lion=False, seed=4
     model = None
     if sea_lion:
         model = LocalModel("recast-default")
-        expected = read_report(ROOT / "config/colab-models.json")["recast-default"]["file"]
-        if (Path(model.generation_settings()["model"]).name != expected
-                or not model.medical_identity().get("weights_sha256")):
-            raise ValueError("Periksa preset dan bobot lokal SEA-LION v3 untuk B1.")
+        expected = sealion_manifest()
+        if (Path(model.generation_settings()["model"]).name != expected["file"]
+                or model.medical_identity().get("weights_sha256") != expected["sha256"]):
+            raise ValueError("Periksa preset dan SHA-256 bobot SEA-LION v3 8B IT Q6_K untuk B1.")
     return run_baseline(out, dev, model=model, seed=seed)
 
 
-def semantic(source, directory, *, model):
+def semantic(source, directory, *, model, claims=False):
     recover(directory)
     rows = _inventory(source, False)
     plan = read_report(directory / "pilot-report.json")
     if plan["source_hash"] != input_hash(rows) or plan["provisional"] is not False:
         raise ValueError("Versi pilot berbeda dari inventaris terverifikasi.")
-    return audit(directory, model=LocalModel(model))
+    return audit(directory, model=LocalModel(model), claims=claims)
 
 
 def main(argv=None):
@@ -372,6 +373,7 @@ def main(argv=None):
             cmd.add_argument("--annotations", type=Path)
         elif name == "semantic":
             cmd.add_argument("--model", required=True, help="Alias pemeriksa makna lokal")
+            cmd.add_argument("--claims", action="store_true", help="Periksa bukti tiap klaim dan penyebut tersirat")
         elif name in ("review", "score"):
             cmd.add_argument("first", type=Path)
             cmd.add_argument("second", type=Path)

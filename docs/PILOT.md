@@ -15,6 +15,8 @@ Filter bekerja luring. Ia memeriksa angka beserta satuan, arah perubahan, peran 
 
 Misalnya, “Sebanyak 38% petugas yang bekerja malam melaporkan nyeri” setara dengan “Nyeri dilaporkan oleh 38% petugas yang bekerja malam”. Kalimat “Sebanyak 38% petugas yang melaporkan nyeri bekerja malam” memakai penyebut berbeda. Contoh itu harus tertahan walaupun persentase dan kosakatanya sama.
 
+Untuk sitasi bernomor, periksa klaim yang dirujuk beserta sumber, pelaku, waktu, angka dan negasinya. Urutan dua laporan independen boleh berubah bila setiap rujukan berpindah bersama klaim lengkapnya. “Survei [9] melaporkan bahwa rerata skor meningkat” dapat menjadi “Rerata skor meningkat menurut survei [9]”. Mengubah survei menjadi laporan lain atau memindahkan [9] ke kelompok lain perlu ditelaah. Mengganti nomor [9] dengan [8] ditolak. [Uji sitasi](../tests/test_p2_citations.py) memeriksa kedua arah, termasuk klausa dengan predikat yang sama dan negasi yang dapat berlaku untuk dua temuan.
+
 Uji perubahan aturan dengan membandingkan teks asli dan parafrasa sah dalam kedua arah. Lalu bandingkan masing-masing dengan versi yang mengubah makna dalam kedua arah. Laporkan jumlah kasus berbeda serta jumlah perbandingan. Simpan hasil pertama sebelum memperbaiki kode. Setelah digunakan untuk memperbaiki filter, set tersebut masuk pengujian regresi. Pisahkan hasil ini dari penilaian model dan keputusan manusia.
 
 ## Menyiapkan 50 pasangan
@@ -64,7 +66,51 @@ Pemeriksaan makna dengan model lokal bersifat opsional dan hanya berjalan pada i
 python3 -B tools/pilot.py semantic "$P/inventaris" "$P/resmi" --model recast-default
 ```
 
-Dua permintaan terpisah memeriksa apakah setiap teks mendukung seluruh klaim dalam teks lain. Setiap jawaban harus menyertakan alasan dan kutipan persis. `accept` menandai hasil yang juga lolos aturan, `supported` menandai kandidat tambahan dengan dukungan dua arah. Bila bukti tidak lengkap, hasilnya tetap memerlukan telaah. Penolakan angka, satuan dan sitasi serta salinan yang belum disetujui tidak dapat diloloskan lewat jalur ini. Hasil berada di `pilot-semantic.json` dan `pilot-semantic-private.jsonl`. Jawaban model berfungsi sebagai masukan audit dan tidak mengesahkan data. Dua panggilan ke model lokal yang sama dapat mengulang kesalahan yang sama.
+Dua permintaan terpisah memeriksa apakah setiap teks mendukung seluruh klaim dalam teks lain. Setiap jawaban harus menyertakan alasan dan bukti yang dapat dikutip persis. `accept` menandai hasil yang lolos aturan dua arah atau lolos pemeriksaan tambahan atas seluruh klaim. `supported` menandai kandidat yang masih tertahan meski mendapat dukungan dua arah. Bila bukti tidak lengkap, hasilnya tetap memerlukan telaah. Penolakan angka, satuan dan sitasi serta salinan yang belum disetujui tidak dapat diloloskan lewat jalur ini. Hasil berada di `pilot-semantic.json` dan `pilot-semantic-private.jsonl`. Jawaban model berfungsi sebagai masukan audit dan tidak mengesahkan data. Dua panggilan ke model lokal yang sama dapat mengulang kesalahan yang sama.
+
+### Parafrasa luas
+
+[Pencocokan klaim](../recast/indonesian_frames.py) hanya bekerja dalam [pemeriksaan gabungan P2](../tools/pilot_semantics.py). Nilai `rule` dan `reverse_rule` menyimpan keputusan aturan awal, sedangkan `screen` menyimpan hasil gabungan. Aturan luring pada persiapan dan ekspor data tetap berlaku seperti semula.
+
+- Kedua putusan awal harus `review` karena perbedaan kosakata atau unsur klaim. Perbedaan batas kalimat hanya dapat diselesaikan untuk dua tindakan independen yang masing-masing menyebut pelaku, tindakan dan objek. Konflik eksplisit peran, negasi, angka, waktu, perbandingan dan sitasi tetap menghalangi kelulusan.
+- Seluruh paragraf harus memenuhi satu pola dan semua unsur bernama pada kedua teks harus sama. Misalnya, jika pagi berlangsung 45 menit dan sore 30 menit, “sesi pagi berdurasi 45 menit, sedangkan sesi sore memakan waktu 30 menit” mempertahankan hubungan itu. Memindahkan 45 menit ke sore tidak memenuhi pola meskipun urutan angka tetap.
+- `alignment` menunjukkan pola yang cocok. Untuk setiap klaim, model harus memilih rentang bernomor yang mencakup seluruh premis. Hal ini penting saat dua kalimat dilebur menjadi satu. Pada jalur ini, kutipan bebas atau premis yang hanya terwakili sebagian memberi `incomplete_alignment_evidence`. Kedua putusan model harus mendukung. Sebuah kecocokan pola atau jawaban model saja tidak cukup.
+- Pola terbatas pada bentuk yang dikenali. Susunan lain tetap mengikuti keputusan semula. [Tes pasangan pembanding](../tests/test_p2_frames.py) memeriksa kedua arah dengan penilai yang selalu mendukung, termasuk saat angka, peran, arah perubahan dan kepastian diubah.
+
+## Uji protokol P2 dengan teks fiktif
+
+Jalankan dari akar repo. Seluruh perintah berikut bekerja luring. Gunakan `--save /lokasi/baru.json` untuk menyimpan baris, kutipan dan ringkasan dalam berkas baru.
+
+```bash
+python3 -B -m tools.semantic_challenge --set development --stub uncertain
+python3 -B -m tools.semantic_challenge --set development --stub supported
+python3 -B -m tools.semantic_challenge --set confirmation --stub supported
+python3 -B -m tools.semantic_challenge --set confirmation2 --stub supported
+python3 -B -m tools.semantic_challenge --set confirmation3 --stub supported
+python3 -B -m tools.semantic_challenge --set transfer --stub supported
+python3 -B -m tools.semantic_challenge --set broad --stub supported
+python3 -B -m unittest tests.test_p2_frames
+```
+
+Set pengembangan dan set tambahan `transfer` masing-masing memuat 12 kasus berbeda. Masing-masing set konfirmasi memuat 20 suntingan ringan dan 20 parafrasa luas. Setelah dipakai untuk perbaikan, `confirmation2`, `confirmation3` dan `transfer` berfungsi sebagai regresi. Set `broad` memuat 16 parafrasa luas. Penilai tiruan di perintah `semantic_challenge` menggunakan kutipan bebas. Tes `test_p2_frames` memakai bukti bernomor lengkap untuk menguji jalur tambahan. [Ringkasan pengukuran](RECAST_HANDOFF.md) mencatat hasil dan status setiap set.
+
+Setiap kasus memasangkan sumber dengan parafrasa sah (`equivalent`), sumber dengan versi yang berubah (`changed`), lalu parafrasa sah dengan versi yang berubah (`cross`). Keputusan aturan dan penilai tersedia per arah dalam `overall` dan `by_group`. `forward` memeriksa apakah teks pertama mendukung seluruh klaim teks kedua. `reverse` memeriksa sebaliknya. Empat perbandingan negatif per kasus berasal dari dua pasangan terakhir dalam dua arah. `unsafe_rule_cases` menghitung ID unik, sedangkan `unsafe_rule_directions` menghitung perbandingan. `review_or_supported` menghitung pasangan yang masih tertahan untuk pemeriksaan khusus. Semua kandidat pilot tetap memerlukan persetujuan manusia.
+
+[Penilai tiruan](../tools/semantic_challenge.py) memberi jawaban tetap tanpa melihat label. `uncertain` menguji penahanan jika dukungan tidak pasti. `supported` menguji penilai yang selalu setuju, sekalipun pernyataannya salah. Gunakan hasil untuk memeriksa alur. Jangan menjumlahkan dukungan tiruan dengan kelulusan aturan sebagai ukuran akurasi.
+
+[Penilai model](../tools/pilot_semantics.py) hanya menerima premis dan hipotesis dalam tiap permintaan. Hipotesis beberapa kalimat memerlukan satu jawaban per kalimat sesuai urutan. Klaim yang hilang dari satu teks dapat baru terdeteksi saat arah dibalik. Kutipan harus cocok secara harfiah, mencakup minimal dua kata, dan disertai alasan. Format salah atau bukti tidak cocok menghasilkan `invalid`. Arah berikutnya tetap diperiksa. Pembatalan, gangguan router dan salah model menghentikan pekerjaan. `skipped` berarti keputusan keras atau salinan tanpa persetujuan mencegah permintaan. Bukti persis belum menjamin kesimpulan benar.
+
+[Pemilihan bukti](../tools/p2_evidence.py) menomori kalimat premis dengan `P1`, `P2` dan seterusnya. Setiap kalimat hipotesis memiliki kunci wajib `H1`, `H2` dan seterusnya. Model memilih ID kalimat sumber, atau rentang berurutan seperti `P1-P2`, dan memberi alasan serta putusan. Recast mengambil kutipan langsung dari premis. Batas `start` dan `end` merujuk pada posisi karakter Python dengan awal inklusif dari nol dan akhir eksklusif. Model tidak perlu mengetik ulang kutipan atau hipotesis. Teks kosong, lebih dari 20 kalimat per sisi, atau rentang yang melebihi 2.000 karakter tidak boleh dipotong diam-diam.
+
+Pemeriksaan format mencegah kutipan rekaan. Sebuah ID yang sah masih bisa menunjuk pernyataan yang salah. Angka atau sitasi eksplisit yang tidak terdapat pada rentang pendukung menghalangi kelulusan di filter. Jika premis hanya satu kalimat, pemilihan ID bersifat otomatis. Bandingkan juga keputusan label sebelum pemeriksaan bukti dan banyaknya perubahan yang keliru dianggap setara.
+
+[Pemeriksaan tambahan](../recast/indonesian_bindings.py) mencari pertukaran pelaku antara verba aktif, pasif dan beberapa bentuk nominal, perpindahan negasi di antara gejala, perubahan ambang, besaran selisih versus nilai akhir, serta pemilik angka. Hasil pemeriksaan ini hanya bisa menahan pasangan. Bentuk yang tidak dikenal tetap melalui semua aturan lain. Sebagai contoh, “penurunan waktu tunggu sebesar 12 menit” berbeda dengan “waktu tunggu turun menjadi 12 menit”.
+
+Jika putusan aturan berbeda arah, cakupan kritis berubah, atau kaitan beberapa angka maupun sitasi belum jelas, `hold` mencatat alasan tetap menahan pasangan walaupun penilai mendukungnya. `human_decisions` tetap kosong pada simulasi. Untuk uji GPU terbatas yang terpisah dari pilot, ikuti [panduan Colab](COLAB_P2.md).
+
+Dalam [pengukuran 40 kasus](COLAB_P2.md#uji-semantik-sea-lion-pada-40-kasus-fiktif), SEA-LION juga menilai pasangan yang biasanya langsung ditolak. Bagian `model_rows` menyimpan putusan setelah pemeriksaan bukti. Bagian `filter_rows` memakai kembali jawaban yang sama hanya bila aturan mengizinkannya. Karena itu, `skipped` di filter dapat berdampingan dengan hasil model yang lengkap.
+
+Untuk menilai apakah kedua versi dapat dibedakan, utamakan `both_correct` dari 40 kasus dan rincian `equivalent` serta `changed`. Jangan menghitung `invalid`, `uncertain`, atau `review` sebagai perubahan yang berhasil dideteksi. Tinjau juga setiap `changed` yang dinilai `supported` dalam dua arah. Itu adalah kesalahan yang dapat tersembunyi jika hanya melihat angka kelulusan filter gabungan.
 
 ## B0 dan B1
 

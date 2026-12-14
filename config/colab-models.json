@@ -1,7 +1,13 @@
 {
-  "_comment": "Where the Colab notebook downloads each preset's GGUF file from (Hugging Face). 'file' must match the model path in models-colab.ini. 'pattern' is a fallback if a repository renames its files.",
-  "recast-default": {"repo": "aisingapore/llama3.1-8b-cpt-sea-lionv3-instruct-gguf", "file": "Llama-SEA-LION-v3-8B-IT-Q6_K.gguf", "pattern": "Q6_K.gguf", "size_gb": 6.6},
+  "_comment": "The 8B and 27B GGUFs are pinned to the file upload commit and SHA-256 published at https://huggingface.co/aisingapore/Llama-SEA-LION-v3-8B-IT-GGUF/blob/main/Llama-SEA-LION-v3-8B-IT-Q6_K.gguf . Only the legacy optional models use pattern matching.",
+  "recast-default": {
+    "repo": "aisingapore/Llama-SEA-LION-v3-8B-IT-GGUF",
+    "file": "Llama-SEA-LION-v3-8B-IT-Q6_K.gguf",
+    "revision": "0660b67a584f4543e1d60b28a4c0a19b5a5f1ccf",
+    "sha256": "596f53336d75a15bbc877af471f1df53505cdfeb74fa01ccc76aaee7090d957a",
+    "size_gb": 6.6
+  },
   "recast-apertus": {"repo": "aisingapore/Apertus-SEA-LION-v4-8B-IT-GGUF", "file": "Apertus-SEA-LION-v4-8B-IT-Q6_K.gguf", "pattern": "Q6_K.gguf", "size_gb": 6.6},
-  "recast-sealion27": {"repo": "aisingapore/Gemma-SEA-LION-v4-27B-IT-GGUF", "file": "Gemma-SEA-LION-v4-27B-IT-Q4_K_M.gguf", "pattern": "Q4_K_M.gguf", "size_gb": 16.5},
+  "recast-sealion27": {"repo": "aisingapore/Gemma-SEA-LION-v4-27B-IT-GGUF", "file": "Gemma-SEA-LION-v4-27B-IT-Q4_K_M.gguf", "revision": "8af6e6c2ecd126aaa0a7d9cd67b572afa672f2a8", "sha256": "ad8c7bdfcdaa702c91c10a3b8fdffd0f4fa6a50f868a7b4bf778414ef76eb5ad", "size_gb": 16.5},
   "recast-sahabat": {"repo": "gmonsoon/llama3-8b-cpt-sahabatai-v1-instruct-GGUF", "file": "llama3-8b-cpt-sahabatai-v1-instruct.Q6_K.gguf", "pattern": "Q6_K.gguf", "size_gb": 6.6}
 }

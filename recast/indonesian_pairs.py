@@ -71,6 +71,13 @@ def canonical(text: str) -> str:
     # before computing length ratios and assigning the scope of citations.
     text = re.sub(r"^berdasarkan hasil (?:analisis|pemeriksaan|evaluasi) yang telah dilakukan,\s*"
                   r"(?:didapatkan|diperoleh|ditemukan) bahwa ", "", text, flags=re.I)
+    # "Hanya jika" is a single necessary-condition operator. Normalize
+    # fronting only with two simple clauses and no nested scopes.
+    condition = re.fullmatch(r"[Hh]anya jika ([\w -]+), ([\w -]+)(\.?)", text)
+    if condition and not re.search(
+            r"\b(?:dan|atau|jika|bila|apabila|hanya|yang|bahwa|kecuali|karena|agar|untuk|tetapi)\b",
+            condition[1] + " " + condition[2], re.I):
+        text = f"{condition[2]} hanya jika {condition[1]}{condition[3]}"
     text = normalize_clauses(text)
     text = re.sub(r"\bmelakukan (" + "|".join(_ACTIVE_ACTIONS) + r")\b",
                   lambda match: _ACTIVE_ACTIONS[match[1].lower()], text, flags=re.I)

@@ -17,7 +17,7 @@ Penggunaan AI tetap perlu diungkapkan bila aturan kampus atau jurnal memintanya.
 | Mode Bahasa Indonesia | `recast/prompts/id/`, `--language id` | Prompt analisis gaya, penulisan ulang, dan verifikasi dalam bahasa Indonesia; pemeriksaan kata ragu (mungkin, diduga, cenderung) dan negasi (tidak, bukan, belum). |
 | Daftar frasa khas AI | `recast/prompts/id/ai_phrases.txt` | Frasa seperti "memainkan peran penting" diminta untuk dihindari; yang masih tersisa ditandai sebagai peringatan. Silakan edit daftarnya. |
 | Uji kunci jawaban | `tools/answer_key.py`, `recast/evaluation.py` | Mengukur apakah hasil Recast lebih mirip tulisan asli Anda dibanding versi AI-nya. |
-| Colab | `notebooks/recast_colab.ipynb`, `tools/colab_setup.py` | Menjalankan semuanya di GPU Colab; model dan pekerjaan disimpan di Google Drive. |
+| Colab | `notebooks/recast_colab.ipynb`, `notebooks/recast_p2_40.ipynb`, `tools/colab_bundle.py` | [Uji satu paragraf, audit makna pada 40 kasus dan 12 kasus tambahan](COLAB_P2.md) dengan SEA-LION tanpa memasang Drive di VM. |
 
 ## Cara pakai singkat (CLI)
 
@@ -30,7 +30,7 @@ python -X utf8 -m recast rewrite --source naskah/bab1.md --reference gaya_saya/ 
     --language id --model recast-default --output hasil/bab1-recast.md
 ```
 
-Notebook Colab lama memakai alur referensi. Periksa cabang dan sel sinkronisasi sebelum menjalankannya agar perubahan lokal tetap aman.
+Untuk uji medis di Colab, buat [notebook mandiri](COLAB_P2.md) dari checkout yang sudah ditinjau.
 
 ## Uji kunci jawaban
 

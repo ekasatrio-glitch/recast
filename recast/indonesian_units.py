@@ -57,6 +57,10 @@ def _observation(part: str) -> tuple[str, str] | None:
 
 
 def _units(text: str) -> dict[str, str]:
+    # A reporting predicate can govern both coordinated propositions.
+    # Splitting off the second may turn a hypothesis into an assertion.
+    if re.search(r"\b(?:bahwa|menduga|memperkirakan|menganggap|menyimpulkan)\b", text, re.I):
+        return {}
     parts = _BOUNDARY.split(text.removesuffix("."))
     if len(parts) < 2:
         return {}

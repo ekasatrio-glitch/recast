@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="id" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-@digest@'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Telaah mandiri · Recast</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f5f0;color:#163936;font:1rem/1.5 system-ui,sans-serif}
+main,.top{max-width:1060px;margin:auto;padding:24px}header{background:#103f3e;color:white}
+.top,.tools,.bar,.options,nav{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+.brand{letter-spacing:.14em;color:#91e3d2;font-size:.85rem;font-weight:700}h1{font:2rem/1.1 Georgia,serif;margin:.4rem 0}h2,p{margin:0}
+.top label{color:#cee7e1;font-size:.88rem;display:grid;gap:3px}small,.muted{color:#476661}small{font-size:.87rem}
+button,input,textarea,select{font:inherit;color:inherit;background:white;padding:10px 12px;border:1px solid #a7bab7;border-radius:8px}
+button,.opt{cursor:pointer}button:not(:disabled):hover{background:#e4f7f1;color:#164f49}button:disabled{opacity:.48;cursor:default}
+input,progress{accent-color:#197060}input[type=text]{color:#132f2c}button.primary{background:#15594e;color:white;border-color:#15594e}
+:focus-visible{outline:3px solid #d58827;outline-offset:2px}details{margin:0 0 16px;background:#e6ece5;border-radius:12px;padding:14px 18px}summary{font-weight:650;cursor:pointer}
+details p{padding-top:8px;max-width:88ch}.bar{margin:18px 0}progress{flex:1;min-width:120px;height:.9em}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+article,section{border:1px solid #dae3df;border-radius:14px;background:white;padding:22px;min-width:0}
+article h2,legend{font-size:.83rem;letter-spacing:.09em;text-transform:uppercase;color:#35645c;font-weight:700}
+article p{margin-top:14px;min-height:4em;font:1.28em/1.55 Georgia,serif;overflow-wrap:anywhere}
+section{margin:16px 0}fieldset{padding:0;border:none;margin:0;min-width:0}legend{padding:0}
+.options{padding:12px 0}.opt{flex:1;border:1px solid #c6d5d2;padding:13px 10px;border-radius:10px;font-weight:600;white-space:nowrap}
+.opt:has(:checked){border-color:#177e6c;background:#e3f5ef;color:#124f44}.opt input{margin-right:8px}
+textarea{display:block;width:100%;resize:vertical;margin-top:6px;min-height:4rem}
+.tools{margin:20px 0 12px;justify-content:flex-start;border-top:1px solid #cfdbd6;padding-top:18px}#notice{margin-top:8px;font-size:.95rem;color:#874915}
+@media(max-width:700px){main,.top{padding:16px}.top label{width:100%}.grid{grid-template-columns:1fr}article,section{padding:15px}article p{min-height:0;font-size:1.12rem}.tools button{flex:1}.opt{font-size:.9rem}nav{justify-content:flex-start}}
+</style>
+</head>
+<body>
+<header><div class="top"><div><div class="brand">RECAST &nbsp; / &nbsp; TELAAH <span id="slot"></span></div><h1>Apakah maknanya sama?</h1></div>
+<label>Kode penelaah <input type="text" id="personal" maxlength="32" autocomplete="off" placeholder="Gunakan nama samaran"></label></div></header>
+<main>
+<details open><summary>Pedoman telaah mandiri</summary>
+<p>Baca kedua teks fiktif tanpa melihat hasil model atau jawaban penelaah lain. Nilai makna dalam dua arah. Abaikan perbedaan gaya dan urutan jika seluruh fakta tetap sama.</p>
+<p>Periksa siapa melakukan apa, waktu, syarat, tingkat kepastian, sebab, angka, satuan dan kelompok acuannya. Pastikan setiap sitasi masih menyertai temuan yang tepat. Fakta yang ditambah atau dihilangkan membuat makna berbeda. Jika informasi tidak cukup untuk memutuskan, pilih “Ragu”.</p>
+</details>
+<div class="bar"><label>Pasangan <select id="jump"></select></label><progress id="progress" value="0" max="180"></progress><span id="count" aria-live="polite"></span></div>
+<div class="grid"><article><h2>Teks satu</h2><p id="left"></p></article><article><h2>Teks dua</h2><p id="right"></p></article></div>
+<section>
+<fieldset><legend>Putusan Anda</legend><div class="options">
+<label class="opt"><input type="radio" name="vote" value="same">Setara</label>
+<label class="opt"><input type="radio" name="vote" value="different">Berbeda</label>
+<label class="opt"><input type="radio" name="vote" value="unclear">Ragu</label>
+</div></fieldset>
+<label>Alasan singkat <small>Wajib untuk keputusan berbeda atau ragu</small><textarea rows="2" id="reason" maxlength="600" placeholder="Tuliskan bagian teks yang menentukan putusan Anda."></textarea></label>
+</section>
+<nav><button id="prev">← Sebelumnya</button><button id="unanswered">Cari yang belum lengkap</button><button id="next" class="primary">Berikutnya →</button></nav>
+<div class="tools"><button id="draft">Unduh draf</button><button id="import">Buka draf</button><input id="file" type="file" accept=".json" hidden>
+<button class="primary" id="finish" disabled>Unduh jawaban lengkap</button></div>
+<small>Formulir bekerja luring. Simpan draf sebelum menutup halaman. Gunakan kode 2–32 karakter yang terdiri dari huruf, angka, garis bawah atau tanda hubung dan diawali huruf atau angka.</small>
+<p id="notice" role="status"></p>
+</main>
+<script type="application/json" id="packet">@items@</script>
+<script>
+"use strict";
+const byId=id=>document.getElementById(id);
+const pack=JSON.parse(byId("packet").textContent),items=pack.items;
+const choices=Array.from(document.querySelectorAll('input[name="vote"]'));
+const validCode=v=>/^[A-Za-z0-9][A-Za-z0-9_-]{1,31}$/.test(v);
+let idx=0,dirty=false,answers=items.map(r=>({token:r.token,choice:"",note:""}));
+const complete=r=>r.choice==="same"||(["different","unclear"].includes(r.choice)&&!!r.note.trim());
+const size=items.length;
+const notice=s=>byId("notice").textContent=s;
+function refresh(){
+ const n=answers.filter(complete).length;
+ byId("progress").value=n;
+ byId("count").textContent=n+" dari "+size+" lengkap";
+ byId("finish").disabled=n!==size||!validCode(byId("personal").value.trim());
+ byId("unanswered").disabled=n===size;
+ byId("prev").disabled=idx===0;byId("next").disabled=idx===size-1;
+ for(let i=0;i<size;i++)byId("jump").options[i].textContent=String(i+1)+(complete(answers[i])?" ✓":"");
+}
+function show(n){
+ idx=n;byId("jump").value=String(n);byId("left").textContent=items[n].left;byId("right").textContent=items[n].right;
+ for(const input of choices)input.checked=input.value===answers[n].choice;
+ byId("reason").value=answers[n].note;refresh();
+}
+function edit(){dirty=true;notice("");refresh()}
+function save(final){
+ const reviewer=byId("personal").value.trim();
+ if(final&&(!validCode(reviewer)||!answers.every(complete)))return;
+ const data=JSON.stringify({packet:pack.packet,batch:pack.batch,reviewer,answers,final},null,2);
+ const url=URL.createObjectURL(new Blob([data],{type:"application/json"}));
+ const link=document.createElement("a");link.href=url;
+ link.download="telaah-"+pack.packet+(final?"-lengkap":"-draf")+".json";
+ document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+ dirty=false;notice("Periksa berkas unduhan sebelum menutup halaman.");
+}
+function validate(x){
+ if(!x||x.packet!==pack.packet||x.batch!==pack.batch||typeof x.final!=="boolean"||typeof x.reviewer!=="string"||
+  x.reviewer.length>32||!Array.isArray(x.answers)||x.answers.length!==size||
+  !x.answers.every((r,i)=>r&&r.token===items[i].token&&["","same","different","unclear"].includes(r.choice)&&
+  typeof r.note==="string"&&r.note.length<=600))throw Error("Draf tidak sesuai dengan paket ini.");
+ return x.answers.map(({token,choice,note})=>({token,choice,note}));
+}
+byId("slot").textContent=pack.packet;byId("progress").max=size;
+items.forEach((_,i)=>byId("jump").add(new Option(String(i+1),String(i))));
+byId("jump").onchange=e=>show(Number(e.target.value));
+byId("prev").onclick=()=>show(Math.max(0,idx-1));byId("next").onclick=()=>show(Math.min(size-1,idx+1));
+byId("unanswered").onclick=()=>{let n=answers.findIndex(a=>!complete(a));if(n>=0)show(n)};
+for(const input of choices)input.onchange=()=>{answers[idx].choice=input.value;edit()};
+byId("reason").oninput=e=>{answers[idx].note=e.target.value;edit()};
+byId("personal").oninput=edit;
+byId("draft").onclick=()=>save(false);byId("finish").onclick=()=>save(true);
+byId("import").onclick=()=>byId("file").click();
+byId("file").onchange=async e=>{
+ const file=e.target.files[0];e.target.value="";if(!file)return;
+ try{
+  if(file.size>1000000)throw Error("Berkas terlalu besar.");
+  const x=JSON.parse(await file.text()),values=validate(x);
+  if(dirty&&!confirm("Ganti jawaban yang belum disimpan dengan isi draf?"))return;
+  answers=values;byId("personal").value=x.reviewer;dirty=false;
+  show(Math.max(0,answers.findIndex(r=>!complete(r))));notice("Draf berhasil dibuka.");
+ }catch{notice("Draf tidak cocok. Pastikan berkas berasal dari paket ini.")}
+};
+window.addEventListener("beforeunload",e=>{if(dirty){e.preventDefault();e.returnValue=""}});
+show(0);
+</script>
+</body></html>

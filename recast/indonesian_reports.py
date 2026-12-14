@@ -6,6 +6,7 @@ import re
 
 from .evaluation import CITATION
 from .indonesian_editorial import editorial_match
+from .indonesian_observations import observations_match
 
 _BOUNDARY = re.compile(r"(?<!dkk)(?<!et al)\. |, (?:sedangkan|tetapi) ", re.I)
 _REFERENCE = re.compile(
@@ -16,6 +17,106 @@ _SOURCE = r"(?:penulis )?(?:studi|penelitian|survei|telaah|tinjauan|audit)(?: [\
 _CITE = r"\[\d+\]"
 _TREND = {"penurunan": "turun", "peningkatan": "naik", "kenaikan": "naik", "menurun": "turun",
           "meningkat": "naik", "turun": "turun", "naik": "naik", "tidak berubah": "tetap", "tetap": "tetap"}
+
+
+_DOCUMENT = (r"(?:laporan|artikel|studi|penelitian|kajian|telaah|tinjauan|survei|audit)"
+             r"(?: (?:ini|awal|akhir|terdahulu|lanjutan|pertama|kedua|ketiga|kohort|potong lintang))?")
+_VOICE = {"membahas": "dibahas", "mengulas": "diulas", "menguraikan": "diuraikan",
+          "menilai": "dinilai", "melaporkan": "dilaporkan", "mencatat": "dicatat"}
+_LINKED = re.compile(
+    r"\b(?:mereka|ia|dia|itu|tersebut|keduanya|lain|lainnya|\w+nya|lalu|kemudian|berikutnya|"
+    r"juga|pula|kembali|sebaliknya|karena|akibatnya|sehingga|sementara|namun|meskipun|tetapi|"
+    r"setelah|sebelum|sejak|jika|kecuali|hanya|atau|serta|seperti)\b", re.I,
+)
+
+
+def _initial(text):
+    return re.sub(r"^[A-Z](?=[a-z])", lambda m: m[0].lower(), text)
+
+
+def _numbered(text):
+    """Map unique numbered markers to (source, relation, whole claim)."""
+    text = _initial(text.removesuffix("."))
+    topics = rf"([\w -]+ {_CITE} dan [\w -]+ {_CITE})"
+    active = re.fullmatch(rf"({_DOCUMENT}) (membahas|mengulas|menguraikan) {topics}", text)
+    passive = re.fullmatch(rf"{topics} (dibahas|diulas|diuraikan) dalam ({_DOCUMENT})", text)
+    if active or passive:
+        source, action, items = active.groups() if active else passive.group(3, 2, 1)
+        # Expand only a pair of objects with one shared predicate, never
+        # a temporal clause or a negation that might cover one item only.
+        if items.count(" dan ") != 1 or re.search(
+                r"\b(?:tanpa|tidak|belum|mungkin|yang|pada|selama|di|dalam|me[a-z]+kan)\b", items):
+            return {}
+        text = " dan ".join(f"{_initial(item)} {_VOICE.get(action, action)} dalam {source} {cite}"
+                            for item, cite in (s.rsplit(" ", 1) for s in items.split(" dan ")))
+    # A coordinated second object can omit "dinilai" only if both
+    # studies have their own explicit locative and citation.
+    parallel = re.fullmatch(
+        rf"([\w -]+ dinilai pada {_DOCUMENT} {_CITE}) dan ([\w -]+) (pada {_DOCUMENT} {_CITE})", text,
+    )
+    if parallel and not re.search(r"\b(?:tidak|belum|tanpa|mungkin|diduga|yang)\b", text):
+        text = f"{parallel[1]} dan {parallel[2]} dinilai {parallel[3]}"
+
+    coordinated = " dan " in text
+    result = {}
+    for part in re.split(r"\. |; |,? (?:sedangkan|dan) ", text):
+        markers = re.findall(_CITE, part)
+        if len(markers) != 1 or markers[0] in result or _LINKED.search(part):
+            return {}
+        marker, part = markers[0], _initial(part)
+        # "Menurut studi [n], X" and "Studi [n] melaporkan bahwa X"
+        # both name the source. A bare "[n]" does not name a study.
+        authority = rf"({_DOCUMENT}) {re.escape(marker)}"
+        according = re.fullmatch(rf"menurut {authority}, (.+)", part)
+        reporting = re.fullmatch(rf"{authority} melaporkan (?:bahwa )?(.+)", part)
+        trailing = re.fullmatch(rf"(.+) menurut {authority}", part)
+        if according or reporting or trailing:
+            owner, body = trailing.group(2, 1) if trailing else (according or reporting).groups()
+            relation = "dilaporkan"
+        elif part.endswith(" " + marker):
+            body = part[:-(len(marker) + 1)]
+            owner = relation = ""
+            direct = re.fullmatch(rf"({_DOCUMENT}) ({'|'.join(_VOICE)}) (.+)", body)
+            reverse = re.fullmatch(rf"(.+) ({'|'.join(_VOICE.values())}) (?:dalam|pada) ({_DOCUMENT})", body)
+            nominal = re.fullmatch(rf"(.+) (?:menjadi|merupakan) pokok (ulasan|pembahasan) ({_DOCUMENT})", body)
+            if direct:
+                owner, action, body = direct.groups()
+                relation = _VOICE[action]
+                if action == "melaporkan":
+                    body = body.removeprefix("bahwa ")
+            elif reverse:
+                body, relation, owner = reverse.groups()
+            elif nominal:
+                body, noun, owner = nominal.groups()
+                relation = "diulas" if noun == "ulasan" else "dibahas"
+        else:
+            return {}
+        if not body.strip() or re.search(r"\bini\b|[\[\]!?;]|(?<!\d)\.|\.(?!\d)", body, re.I):
+            return {}
+        # A second coordinated phrase can inherit a negation, hypothesis
+        # or source. Require an explicit document on both sides of "dan".
+        # For ordinary sentences, match only complete reporting clauses.
+        if not owner and (coordinated or len(body.split()) < 3 or not re.search(
+                r"\b(?:melaporkan|dilaporkan|mencatat|dicatat|mengukur|diukur|menilai|dinilai|"
+                r"meningkat|menurun|mengalami|ditemukan|menemukan)\b", body, re.I)):
+            return {}
+        result[marker] = owner, relation, _initial(body)
+    return result
+
+
+def _numbered_match(first, second, check):
+    a, b = _numbered(first), _numbered(second)
+    if not a or a.keys() != b.keys():
+        return False
+    for marker, (owner, relation, x) in a.items():
+        reporter, action, y = b[marker]
+        if (owner, relation) != (reporter, action):
+            return False
+        # Retain ordered content, even when two reports use identical
+        # outcome words. Only a complete independent parse can vary.
+        if x != y and not observations_match(x, y) and not editorial_match(x, y, check):
+            return False
+    return True
 
 
 def _trends(text):
@@ -78,6 +179,8 @@ def _independent(text):
 def reports_match(first, second, check):
     if max(len(first), len(second)) > 1200:
         return False
+    if "[" in first and "[" in second and _numbered_match(first, second, check):
+        return True
     if len(CITATION.findall(first)) == len(CITATION.findall(second)) == 2:
         left, right = first.lower().removesuffix("."), second.lower().removesuffix(".")
         for parse in (_trends, _associations):

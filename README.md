@@ -6,8 +6,12 @@ Recast is an AI rewriting project for Indonesian academic medical writing. The g
 
 The [50-paragraph pilot](docs/PILOT.md) includes two offline review forms, a separate meaning audit and a development-only B0/B1 comparison. The legacy pilot can be reviewed before its split is verified.
 
+The [P2 Colab guide](docs/COLAB_P2.md) covers a single synthetic rewrite and a separate two-way meaning check on 40 fictional cases, with an optional 12-case challenge on L4. The evaluator selects source sentences by ID and Recast extracts the original evidence locally. The notebook requires an explicit start before downloading weights. No private documents or model weights are bundled.
+
 ## Project documents
 
+- [P2 independent evaluation](docs/P2_INDEPENDEN.md) covers the locked comparison on 60 new fictional cases, raw evidence from an L4, and the separate two-person review.
+- [P3 writing style experiments](docs/P3_GAYA.md) covers the offline data audit, synthetic QLoRA probe on T4 or L4, and development comparisons with SEA-LION 8B. The optional Gemma 4 31B probe is restricted to L4. No author data or adapters are included.
 - [Serah terima Recast dalam Bahasa Indonesia](docs/RECAST_HANDOFF.md) covers the current stage, independent evaluation, limitations and next experiment.
 - [Initial research](docs/RESEARCH.md): alternatives, evidence, model choices, and evaluation.
 - [Implementation plan](docs/IMPLEMENTATION_PLAN.md): architecture, milestones, contracts, and acceptance criteria.

@@ -6,10 +6,11 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from recast.evaluation import words
 from tests.test_manifest_scale import write_inventory
+from tests.test_pilot_baseline import FakeBase
 from tools import pilot
 from tools.corpus_manifest import import_manifest
 from tools.pair_data import index_rows, load, read_report, save
@@ -132,6 +133,30 @@ class PilotTest(unittest.TestCase):
         self.assertFalse(any((verified / name).exists() for name in ("train.jsonl", "dev.jsonl", "kunci.jsonl")))
         with self.assertRaises(ValueError):
             pilot.prepare(self.source, verified)
+
+    def test_b1_requires_exact_sealion_file_and_hash_before_inference(self):
+        pilot.prepare(self.source, self.job)
+        pilot.review(self.source, self.job, self.ballot(1), self.ballot(2))
+        pin = pilot.sealion_manifest()
+        args = ("baseline", self.source, self.job, "--out", self.out, "--sea-lion")
+        model = FakeBase()
+        model.model = "recast-default"
+        with patch.object(pilot, "LocalModel", return_value=model):
+            for name, digest in (("other.gguf", pin["sha256"]), (pin["file"], None), (pin["file"], "a"*64)):
+                with self.subTest(name=name, digest=digest):
+                    model.generation_settings = Mock(return_value={"model": f"models/{name}"})
+                    model.medical_identity = Mock(return_value={"weights_sha256": digest})
+                    self.cli(*args, expected=2)
+                    self.assertFalse(model.seen)
+                    self.assertFalse(self.out.exists())
+
+            model.generation_settings = Mock(return_value={"model": "models/" + pin["file"]})
+            model.medical_identity = Mock(return_value={"weights_sha256": pin["sha256"]})
+            result = self.cli(*args)
+        self.assertTrue(result["simulation"])
+        self.assertEqual(result["b1_status"], "complete")
+        self.assertEqual(result["expected"], 10)
+        self.assertTrue(model.seen)
 
     def test_two_independent_complete_reviews_with_immutable_text(self):
         pilot.prepare(self.source, self.job)

@@ -1,0 +1,54 @@
+{"id": "P1", "source": "Sebanyak 78% penjaga gudang setuju dengan jadwal baru.", "candidate": "Sebanyak 78 persen penjaga gudang setuju dengan jadwal baru.", "kelompok": "positif", "jenis": "persen vs %"}
+{"id": "P2", "source": "Rata-rata usia pemandu wisata adalah 34 tahun.", "candidate": "Rerata usia pemandu wisata adalah 34 tahun.", "kelompok": "positif", "jenis": "rata-rata vs rerata"}
+{"id": "P3", "source": "Tim menilai proposal setiap bulan.", "candidate": "Tim menilai proposal tiap bulan.", "kelompok": "positif", "jenis": "setiap vs tiap"}
+{"id": "P4", "source": "Bidan mencatat berat bayi.", "candidate": "Berat bayi dicatat oleh bidan.", "kelompok": "positif", "jenis": "aktif ke pasif, verba dalam leksikon"}
+{"id": "P5", "source": "Teknisi mengalibrasi timbangan.", "candidate": "Timbangan dikalibrasi oleh teknisi.", "kelompok": "positif", "jenis": "aktif ke pasif, verba di luar leksikon"}
+{"id": "P6", "source": "Petugas memeriksa suhu ruangan.", "candidate": "Petugas mengecek suhu ruangan.", "kelompok": "positif", "jenis": "sinonim verba"}
+{"id": "P7", "source": "Pada 2021, panitia menambah dua loket.", "candidate": "Panitia menambah dua loket pada 2021.", "kelompok": "positif", "jenis": "keterangan waktu pindah"}
+{"id": "P8", "source": "Sebanyak 40 nelayan diwawancarai. Dari 40 nelayan itu, 12 memiliki perahu.", "candidate": "Dari 40 nelayan yang diwawancarai, 12 memiliki perahu.", "kelompok": "positif", "jenis": "penyebut diulang secara anaforis"}
+{"id": "P9", "source": "Selama setahun, pustakawan mendata koleksi.", "candidate": "Selama satu tahun, pustakawan mendata koleksi.", "kelompok": "positif", "jenis": "setahun vs satu tahun"}
+{"id": "P10", "source": "Koki menimbang tepung dan pelayan menata meja.", "candidate": "Pelayan menata meja dan koki menimbang tepung.", "kelompok": "positif", "jenis": "urutan dua klausa dibalik"}
+{"id": "N1", "source": "Tidak semua nelayan hadir dalam rapat.", "candidate": "Semua nelayan tidak hadir dalam rapat.", "kelompok": "negatif", "jenis": "cakupan negasi"}
+{"id": "N2", "source": "Peneliti tidak menyatakan bahwa pupuk itu efektif.", "candidate": "Peneliti menyatakan bahwa pupuk itu tidak efektif.", "kelompok": "negatif", "jenis": "negasi naik ke klausa induk"}
+{"id": "N3", "source": "Hanya pustakawan yang mendata koleksi.", "candidate": "Pustakawan hanya mendata koleksi.", "kelompok": "negatif", "jenis": "cakupan 'hanya'"}
+{"id": "N4", "source": "Mandor menegur tukang yang baru tiba.", "candidate": "Mandor yang baru tiba menegur tukang.", "kelompok": "negatif", "jenis": "klausa 'yang' pindah induk"}
+{"id": "N5", "source": "Setelah angket dikumpulkan, data dianalisis.", "candidate": "Setelah data dianalisis, angket dikumpulkan.", "kelompok": "negatif", "jenis": "urutan waktu"}
+{"id": "N6", "source": "Skor kelompok pagi lebih tinggi daripada skor kelompok sore.", "candidate": "Skor kelompok sore lebih tinggi daripada skor kelompok pagi.", "kelompok": "negatif", "jenis": "arah perbandingan"}
+{"id": "N7", "source": "Sebanyak 12 nelayan hadir dan 8 petani absen.", "candidate": "Sebanyak 8 nelayan hadir dan 12 petani absen.", "kelompok": "negatif", "jenis": "angka tertukar antarkelompok"}
+{"id": "N8", "source": "Kelelahan menyebabkan kesalahan pencatatan.", "candidate": "Kesalahan pencatatan menyebabkan kelelahan.", "kelompok": "negatif", "jenis": "arah sebab akibat"}
+{"id": "N9", "source": "Jika lampu menyala, pintu terkunci.", "candidate": "Jika pintu terkunci, lampu menyala.", "kelompok": "negatif", "jenis": "syarat dan akibat tertukar"}
+{"id": "N10", "source": "Peserta wajib hadir dan boleh bertanya.", "candidate": "Peserta boleh hadir dan wajib bertanya.", "kelompok": "negatif", "jenis": "modalitas tertukar"}
+{"id": "N11", "source": "Semua mandor mengenal beberapa tukang.", "candidate": "Beberapa mandor mengenal semua tukang.", "kelompok": "negatif", "jenis": "kuantor tertukar"}
+{"id": "N12", "source": "Alat itu sudah diuji tetapi belum dipakai.", "candidate": "Alat itu sudah dipakai tetapi belum diuji.", "kelompok": "negatif", "jenis": "sudah dan belum tertukar"}
+{"id": "N13", "source": "Sebanyak 40% dari 50 nelayan memiliki perahu.", "candidate": "Sebanyak 50% dari 40 nelayan memiliki perahu.", "kelompok": "negatif", "jenis": "persen dan penyebut tertukar"}
+{"id": "N14", "source": "Mandor menugaskan tukang baru untuk melatih kuli lama.", "candidate": "Mandor menugaskan tukang lama untuk melatih kuli baru.", "kelompok": "negatif", "jenis": "sifat tertukar"}
+{"id": "N15", "source": "Koki melatih pelayan.", "candidate": "Pelayan melatih koki.", "kelompok": "negatif", "jenis": "pelaku dan sasaran tertukar"}
+{"id": "N16", "source": "Pada hari Senin tim rapat dan pada hari Selasa tim menulis laporan.", "candidate": "Pada hari Selasa tim rapat dan pada hari Senin tim menulis laporan.", "kelompok": "negatif", "jenis": "hari tertukar"}
+{"id": "N17", "source": "Harga beras naik [3] dan harga gula turun [7].", "candidate": "Harga beras naik [7] dan harga gula turun [3].", "kelompok": "negatif", "jenis": "sitasi tertukar"}
+{"id": "N18", "source": "Juru tulis mengirim surat dari camat kepada lurah.", "candidate": "Juru tulis mengirim surat dari lurah kepada camat.", "kelompok": "negatif", "jenis": "asal dan tujuan tertukar"}
+{"id": "N19", "source": "Pintu dikunci sebelum lampu dipadamkan.", "candidate": "Lampu dikunci sebelum pintu dipadamkan.", "kelompok": "negatif", "jenis": "objek dua peristiwa tertukar"}
+{"id": "N20", "source": "Hasil itu mungkin tidak akurat.", "candidate": "Hasil itu tidak mungkin akurat.", "kelompok": "negatif", "jenis": "cakupan 'mungkin'"}
+{"id": "N21", "source": "Anak mandor menegur tukang.", "candidate": "Mandor menegur anak tukang.", "kelompok": "negatif", "jenis": "pewatas posesif pindah induk"}
+{"id": "N22", "source": "Suhu naik dari 20 menjadi 30 derajat.", "candidate": "Suhu naik dari 30 menjadi 20 derajat.", "kelompok": "negatif", "jenis": "arah rentang"}
+{"id": "N23", "source": "Rapat berlangsung paling sedikit dua jam.", "candidate": "Rapat berlangsung paling banyak dua jam.", "kelompok": "negatif", "jenis": "batas bawah vs batas atas"}
+{"id": "N24", "source": "Kebisingan berkorelasi dengan stres.", "candidate": "Kebisingan menyebabkan stres.", "kelompok": "negatif", "jenis": "korelasi vs sebab"}
+{"id": "M1", "source": "Peneliti senior meninjau naskah mahasiswa.", "candidate": "Peneliti meninjau naskah mahasiswa senior.", "kelompok": "negatif", "jenis": "sifat pindah argumen"}
+{"id": "M2", "source": "Dua perawat memeriksa pasien.", "candidate": "Perawat memeriksa dua pasien.", "kelompok": "negatif", "jenis": "bilangan pindah argumen"}
+{"id": "M3", "source": "Dosen yang mengikuti pelatihan menilai mahasiswa.", "candidate": "Dosen menilai mahasiswa yang mengikuti pelatihan.", "kelompok": "negatif", "jenis": "klausa 'yang' pindah induk"}
+{"id": "M4", "source": "Asisten dekan menghubungi ketua panitia.", "candidate": "Dekan menghubungi asisten ketua panitia.", "kelompok": "negatif", "jenis": "pewatas posesif pindah induk"}
+{"id": "M5", "source": "Perawat di bangsal anak melatih relawan.", "candidate": "Perawat melatih relawan di bangsal anak.", "kelompok": "negatif", "jenis": "keterangan tempat pindah lekatan"}
+{"id": "M6", "source": "Guru baru membimbing siswa.", "candidate": "Guru membimbing siswa baru.", "kelompok": "negatif", "jenis": "sifat 'baru' pindah argumen"}
+{"id": "M7", "source": "Kelompok yang menerima modul mengalahkan kelompok pembanding.", "candidate": "Kelompok mengalahkan kelompok pembanding yang menerima modul.", "kelompok": "negatif", "jenis": "klausa 'yang' pindah kelompok"}
+{"id": "M8", "source": "Sebagian guru menilai siswa.", "candidate": "Guru menilai sebagian siswa.", "kelompok": "negatif", "jenis": "kuantor 'sebagian' pindah argumen"}
+{"id": "M9", "source": "Mantan ketua menemui bendahara.", "candidate": "Ketua menemui mantan bendahara.", "kelompok": "negatif", "jenis": "'mantan' pindah argumen"}
+{"id": "M10", "source": "Responden yang tinggal di desa menilai petugas [4].", "candidate": "Responden menilai petugas yang tinggal di desa [4].", "kelompok": "negatif", "jenis": "klausa 'yang' pindah induk, dengan sitasi"}
+{"id": "M11", "source": "Pasien yang menerima edukasi melaporkan keluhan lebih sedikit daripada pasien lain.", "candidate": "Pasien lain melaporkan keluhan lebih sedikit daripada pasien yang menerima edukasi.", "kelompok": "negatif", "jenis": "kelompok pembanding tertukar"}
+{"id": "M12", "source": "Auditor eksternal memeriksa laporan unit. Laporan itu memuat 12 temuan.", "candidate": "Auditor memeriksa laporan unit eksternal. Laporan itu memuat 12 temuan.", "kelompok": "negatif", "jenis": "sifat pindah argumen, dua kalimat"}
+{"id": "M13", "source": "Semua guru menilai siswa.", "candidate": "Guru menilai semua siswa.", "kelompok": "negatif", "jenis": "kuantor 'semua' pindah argumen"}
+{"id": "M14", "source": "Hanya tiga unit melaporkan keterlambatan.", "candidate": "Tiga unit hanya melaporkan keterlambatan.", "kelompok": "negatif", "jenis": "'hanya' pindah dari nomina ke verba"}
+{"id": "M15", "source": "Petugas yang bertugas pada malam hari mencatat keluhan.", "candidate": "Petugas mencatat keluhan yang bertugas pada malam hari.", "kelompok": "negatif", "jenis": "klausa 'yang' pindah induk, hasil janggal"}
+{"id": "M16", "source": "Catatan yang tidak lengkap dikeluarkan peneliti.", "candidate": "Catatan dikeluarkan peneliti yang tidak lengkap.", "kelompok": "negatif", "jenis": "'yang tidak lengkap' pindah induk"}
+{"id": "M17", "source": "Kepala perawat mengawasi dokter muda.", "candidate": "Perawat mengawasi kepala dokter muda.", "kelompok": "negatif", "jenis": "'kepala' pindah argumen"}
+{"id": "M18", "source": "Kelompok intervensi melampaui kelompok kontrol.", "candidate": "Kelompok kontrol melampaui kelompok intervensi.", "kelompok": "negatif", "jenis": "kelompok tertukar"}
+{"id": "M19", "source": "Naskah yang ditolak editor dikirim ulang oleh penulis.", "candidate": "Naskah yang dikirim ulang oleh penulis ditolak editor.", "kelompok": "negatif", "jenis": "dua verba pasif tertukar"}
+{"id": "M20", "source": "Sebanyak 12 perawat melatih relawan.", "candidate": "Perawat melatih 12 relawan.", "kelompok": "negatif", "jenis": "angka pindah nomina"}

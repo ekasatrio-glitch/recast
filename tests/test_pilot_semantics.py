@@ -70,7 +70,8 @@ class PilotScreenTests(unittest.TestCase):
             info = {"pairs_hash": input_hash(pairs), "provisional": True, "manifest_hash": "a"*64}
             model = Mock()
             model.medical_identity.return_value = {"weights_sha256": "b"*64}
-            model.complete.side_effect = lambda prompt, data, *a, **kw: supported(**data)
+            model.complete.return_value = {"H1": {"verdict": "supported", "evidence_id": "P1",
+                                                  "explanation": "Penulis dan objek pencatatan sama."}}
             publish(directory, {"pilot-report.json": jsonl([info]), "pilot-pairs.jsonl": jsonl(pairs)})
             with self.assertRaises(ValueError):
                 audit(directory, model=model)
@@ -78,6 +79,8 @@ class PilotScreenTests(unittest.TestCase):
             info["provisional"] = False
             publish(directory, {"pilot-report.json": jsonl([info])})
             self.assertEqual(audit(directory, model=model)["checks"], {"supported": 50})
-            self.assertEqual(len(load(directory / "pilot-semantic-private.jsonl")), 50)
+            rows = load(directory / "pilot-semantic-private.jsonl")
+            self.assertEqual(len(rows), 50)
+            self.assertEqual([c["checks"][0]["evidence"] for c in rows[0]["checks"]], [SOURCE, CANDIDATE])
             self.assertFalse((directory / "pilot-score.json").exists())
             self.assertNotIn(SOURCE, (directory / "pilot-semantic.json").read_text())

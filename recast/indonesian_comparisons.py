@@ -100,10 +100,20 @@ def _owner(text):
     return re.sub(r"^(?:pada|untuk|bagi|di) (?=" + _OWNER + ")", "", text)
 
 
-def _operands(left, after, right):
+def _operands(left, after, right, axis):
     """Generate explicit ordered readings. Never drop a repeated *different* metric."""
     if not after:
         yield left, right
+    # "X lebih sering dilaporkan oleh A daripada B" can compare reports
+    # about X and B, or the reporters A and B. Require two explicit
+    # human groups with a shared head, and a nonhuman finding.
+    reporter = re.fullmatch(
+        r"dilaporkan oleh ((pasien|peserta|responden|pekerja|petugas|dokter|perawat|ibu|siswa) [\w -]+)", after,
+    )
+    if axis == "sering" and reporter and re.match(r"^(?:keluhan|gejala|nyeri|gangguan|kejadian|riwayat) ", left):
+        if right.startswith(reporter[2] + " ") and not re.search(r"\b(?:yang|oleh|melaporkan)\b", right):
+            yield f"{reporter[1]} melaporkan {left}", f"{right} melaporkan {left}"
+        return
     reported = re.fullmatch(r"(tercantum dalam|ditemukan pada) (.+)", after)
     if reported:
         voice = {"tercantum dalam": "memuat", "ditemukan pada": "menunjukkan"}[reported[1]]
@@ -172,7 +182,7 @@ def _relations(text):
     if not before or "lebih " in before or "lebih " in after:
         return set()
     return {(axis, gap, b if invert else a, a if invert else b)
-            for a, b in _operands(before, after, right) if a != b}
+            for a, b in _operands(before, after, right, axis) if a != b}
 
 
 def equivalent_comparison(first, second):

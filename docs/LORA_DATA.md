@@ -2,7 +2,7 @@
 
 Tujuan pelatihan adalah agar Recast mempelajari cara penulis menyusun gagasan dan menyajikan bukti. **Masukan** berupa draf. **Target** berupa paragraf asli penulis yang isinya setara dan sudah ditelaah. Draf sintetis dapat dipakai untuk menguji alur bila versi awal naskah tidak tersedia. Semua klaim dalam hasil penulisan ulang harus dapat ditelusuri ke draf.
 
-Perintah di bawah hanya menyiapkan data. Belum ada pelatihan adapter. Untuk mengukur manfaat korpus, bandingkan model hasil pelatihan dengan model dasar yang menerima instruksi dan konteks sama pada dokumen baru.
+Perintah di bawah hanya menyiapkan data. [Panduan P3](P3_GAYA.md) menjelaskan audit pasangan, uji fiktif QLoRA, dan perbandingan dengan model dasar. Pelatihan korpus penulis menunggu konfirmasi P2, telaah manusia dan izin data. Untuk mengukur manfaat korpus, bandingkan model hasil pelatihan dengan model dasar yang menerima instruksi dan konteks sama pada dokumen baru.
 
 Untuk menyiapkan 50 pasangan, dua formulir penelaah dan pembanding, gunakan [panduan pilot P2](PILOT.md). Pilot lama dapat ditelaah dengan label asli selama manifest belum tersedia.
 
@@ -125,4 +125,4 @@ Ekspor ditahan jika ada ID yang belum selesai atau salah satu bagian yang dimint
 
 Program menyiapkan seluruh berkas sebelum mengganti hasil satu per satu. Tunggu sampai perintah selesai sebelum membaca hasil. Setelah interupsi, jalankan ulang perintah agar jurnal lokal dipulihkan. Gunakan sistem berkas lokal yang mendukung penguncian dan penggantian nama berkas. Pemulihan setelah kerusakan media penyimpanan belum diuji.
 
-Notebook Colab lama mengambil cabang yang berbeda. Gunakan CLI dari checkout ini untuk menguji perubahan di atas.
+Sel persiapan LoRA lama diarsipkan sebagai teks karena mengambil cabang lain dan membagi ulang data. Gunakan CLI dari checkout ini untuk validasi lokal. [Notebook P2](COLAB_P2.md) hanya menguji inferensi fiktif.

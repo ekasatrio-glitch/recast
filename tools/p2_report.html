@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="id">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Recast · {title}</title>
+<style>
+*{{box-sizing:border-box}}body{{margin:0;background:#f5f6f2;color:#192f38;font:16px/1.55 system-ui,sans-serif}}
+main{{max-width:980px;margin:auto;padding:28px 22px 64px}}header{{padding:18px 0 14px;border-top:4px solid #106858}}
+h1,h2,h3,h4,p{{margin:0 0 12px}}h1{{font:clamp(34px,5vw,51px)/1.1 Georgia,serif;letter-spacing:-1px;margin-top:12px}}
+h2{{font-size:23px;line-height:1.3;margin-top:34px}}h4{{border-top:1px solid #d3deda;padding-top:14px;margin:16px 0 10px}}
+small,footer,.note{{font-size:.9rem;color:#415c65}}header b{{letter-spacing:2px;color:#096151;font-size:13px}}
+.grid{{display:grid;gap:1px;background:#31565c;border-radius:16px;overflow:hidden;grid-template-columns:repeat(4,1fr)}}
+.grid div{{background:#123b42;padding:20px 18px;color:#e4f3ec;font-size:14px}}.grid strong{{font-size:32px;color:white;display:block}}
+.grid .warn strong{{color:#ffd09e}}.grid div:first-child strong{{color:#80e5c8}}
+section,.box,.case{{background:#fff;padding:16px 20px;border-radius:12px;border:1px solid #dae1dd;margin-bottom:12px}}
+.box{{overflow:auto;padding:6px 16px}}table{{border-collapse:collapse;min-width:540px;width:100%;font-variant-numeric:tabular-nums}}
+th,td{{border-bottom:1px solid #e2e7e3;padding:11px 6px;text-align:right}}th:first-child{{text-align:left}}
+tr:last-child>*{{border:0}}thead th{{font-size:.87rem;color:#46616b}}tbody th{{font-weight:560}}.group tr:last-child>*{{font-weight:700}}
+details>summary{{cursor:pointer}}details[open]>summary{{margin-bottom:16px}}.case summary>b{{text-transform:uppercase;margin-right:8px}}
+.case section{{background:#f5f8f7;border:0;margin:0}}section p>b{{display:block;font-size:14px;color:#136456}}
+.case section div{{padding-top:8px}}.case section div>b{{display:block}}q{{font-family:Georgia,serif;font-style:italic}}
+.chips,.controls{{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}}.chips span{{padding:4px 10px;border-radius:4px;font-size:14px;font-weight:560}}
+.good{{background:#ddf5e9;color:#115641}}.miss{{color:#98321f;background:#ffe8d8}}.pending{{color:#455463;background:#e9edf2}}
+input,select{{padding:10px;font:inherit;border:1px solid #9fb0ab;color:#163740;border-radius:6px;background:#fff;max-width:100%}}input{{flex:1}}
+output{{display:block;margin:10px 0;font-size:14px}}code,pre{{overflow-wrap:anywhere;white-space:pre-wrap;font-size:13px}}
+footer{{border-top:1px solid #b5c5c2;margin-top:30px;padding-top:14px}}
+@media(max-width:720px){{.grid{{grid-template-columns:1fr 1fr}}main{{padding:18px 12px}}.case,section{{padding:14px}}.grid div{{padding:14px}}}}
+@media print{{.controls,output{{display:none}}.case,table{{break-inside:avoid}}.grid div,.grid strong{{background:white!important;color:black!important}}}}
+</style>
+<main>
+<header>
+<b>RECAST &nbsp; / &nbsp; P2 &nbsp; · &nbsp; {size} KASUS FIKTIF</b>
+<h1>{title}</h1>
+<p>SEA-LION v3 8B IT Q6_K menilai satu parafrasa sah dan satu perubahan makna terhadap setiap sumber. Model tidak menerima label, kunci jawaban, atau putusan aturan.</p>
+</header>
+{overview}
+{previous}
+<h2>Hasil pada 40 kasus utama</h2>
+<div class="grid">
+<div><strong>{score}</strong>{primary} dari 80 pasangan utama benar</div>
+<div><strong>{both}/40</strong>Kedua versi dinilai benar dalam kasus yang sama</div>
+<div class="warn"><strong>{false}/40</strong>Perubahan yang keliru dinilai setara oleh model</div>
+<div><strong>{passed}/40</strong>Parafrasa sah yang lolos filter gabungan P2</div>
+</div>
+<h2>Bagaimana penilaian SEA-LION sendiri?</h2>
+<div class="box"><table class="group">
+<thead><tr><th>Suntingan</th><th>Sah dikenali</th><th>Perubahan terdeteksi</th><th>Keliru dianggap setara</th><th>Keduanya benar</th></tr></thead>
+<tbody>{groups}</tbody></table></div>
+<p class="note">A adalah sumber, B parafrasa yang dirancang setara, dan C versi yang sengaja diubah. Perbandingan B dengan C memakai ulang teks yang sama dan dihitung terpisah. Ada 40 kasus berbeda, 120 pasangan dan 240 permintaan satu arah.</p>
+<div class="box"><table>
+<thead><tr><th>Pasangan</th><th>Setara</th><th>Berubah</th><th>Tidak valid</th><th>Ragu</th></tr></thead>
+<tbody>{table}</tbody></table></div>
+<p>Kesetaraan memerlukan dukungan valid dari kedua arah. Satu putusan valid yang menunjukkan perubahan sudah cukup untuk menandai perbedaan. Jika tidak ada putusan seperti itu, bukti tidak valid didahulukan atas keraguan. Keduanya tetap masuk penyebut.</p>
+<details class="case"><summary><b>Diagnosis</b> Pengaruh pemeriksaan bukti</summary>
+<p>Sebanyak {invalid} dari 240 jawaban satu arah gagal validasi. Untuk setiap kalimat, model memilih ID kalimat atau rentang kalimat dari premis. Recast mengambil kutipan langsung dari teks sumber dan memeriksa panjang serta kelengkapan jawaban. Untuk {one} dari 240 arah hanya ada satu kalimat sumber yang dapat dipilih. Kutipan yang tepat secara harfiah belum menjamin alasan atau putusan yang benar.</p>
+<p>Jika hanya membaca label dengan struktur dan jumlah putusan yang tepat, model mengenali {raw_equiv}/40 parafrasa dan mendeteksi {raw_changed}/40 perubahan. Sebanyak {raw_false}/40 perubahan dianggap setara dan {raw_both}/40 kasus mendapat dua penilaian benar. Perhitungan tambahan ini mengabaikan ketepatan penyalinan teks dan kelengkapan bukti. Skor utama tetap memakai validasi.</p>
+</details>
+<h2>Keputusan filter Recast pada 40 kasus utama</h2>
+<div class="box"><table>
+<thead><tr><th>Versi</th><th>Lolos aturan saja</th><th>Lolos P2</th><th>Telaah dengan dukungan</th><th>Telaah lainnya</th><th>Ditolak</th></tr></thead>
+<tbody>{reviews}</tbody></table></div>
+<p class="note">Kolom aturan menunjukkan hasil sebelum model. Empat kolom P2 berikutnya berjumlah 40 per baris. Dukungan model saja masih memerlukan penelaah. Lolos filter juga belum berarti disetujui untuk diterbitkan. Pada semua uji perubahan termasuk uji silang dan arah balik, aturan meloloskan {missed} dari 160 perbandingan satu arah.</p>
+{transfer}
+<h2>Telusuri {size} kasus</h2>
+<p>Tiga label pertama merangkum putusan model. Dua label terakhir menunjukkan hasil P2 terhadap sumber. Buka kasus untuk melihat ketiga teks, kutipan dan alasan. Jawaban model ditampilkan apa adanya dan dapat keliru.</p>
+<div class="controls">
+<select id="filter" aria-label="Pilih kategori">
+<option value="">Semua kasus</option>{sets}{changes}
+<option value="risky">Versi C ditelaah dengan dukungan P2</option><option value="unsafe">A ↔ C keliru dianggap setara</option>
+<option value="both">Kedua penilaian utama benar</option><option value="pending">Penilaian utama belum tuntas</option>
+<option value="passed">B lolos P2</option><option value="ringan">Suntingan ringan</option><option value="luas">Parafrasa luas</option>
+</select>
+<input id="query" aria-label="Cari kasus" placeholder="Cari ID, risiko, atau teks">
+</div>
+<output id="count" aria-live="polite">{size} dari {size} kasus</output>
+<div id="list">{items}</div>
+<footer>
+<p><b>Batas pengukuran.</b> Semua label bersifat sementara dan belum ditelaah ahli. Misalnya pada f21, “sejak hari kelahiran” bisa lebih luas daripada “begitu bayi lahir”. Semua label asli dipertahankan. Hasil ini mengukur satu konfigurasi pada contoh fiktif dan tidak menjamin kinerja pada naskah klinis.</p>
+<p>GPU {gpu} · Seed 42 · Suhu 0 · Empat slot · Tanpa pelatihan tambahan<br>SHA-256 hasil asli <code>{sha}</code></p>
+</footer>
+</main>
+<script>
+const category = document.getElementById('filter'), query = document.getElementById('query')
+const cards = Array.from(document.querySelectorAll('#list > details'))
+function update() {{
+    let visible = 0
+    const term = query.value.trim().toLowerCase()
+    for (const row of cards) {{
+        const matches = !category.value || row.dataset.flags.split(' ').includes(category.value)
+        row.hidden = !matches || !row.textContent.toLowerCase().includes(term)
+        if (!row.hidden) visible++
+    }}
+    document.getElementById('count').textContent = visible + ' dari ' + cards.length + ' kasus'
+}}
+category.addEventListener('change', update)
+query.addEventListener('input', update)
+</script>
+</html>

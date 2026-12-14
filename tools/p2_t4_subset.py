@@ -31,13 +31,41 @@ def configure(vm, selection):
             raise ValueError("Permintaan tahap tidak cocok.")
         chosen = dict(pairs=pairs, extraction={target:texts})
         print("SUBSET", input_hash([selection]),len(pairs),len(texts),flush=True)
-        return run_batch(server,work,alias,chosen,settings)
+        try:
+            return run_batch(server,work,alias,chosen,settings)
+        except Exception:
+            log = work/"router.log"
+            if log.exists():
+                lines = log.read_text(errors="replace").splitlines()
+                for line in [s for s in lines if s.startswith(("load_tensors:", "llama_context:", "ggml_cuda", "srv "))][-8:]:
+                    print("SERVER_DIAGNOSTIC", line[:180], flush=True)
+            raise
 
     # Partial CPU offload can exceed the HTTP client's default waiting time.
     # Use the server's existing 600-second deadline. Do not change the body or retry.
     if hasattr(vm, "api"):
         from functools import partial
-        from tools import colab_routed
+        from tools import colab_compare, colab_routed
+        import time
+        import http.client
+        original_api = colab_compare.api
+
+        def health(endpoint, *args, **kwargs):
+            if endpoint != "/health":
+                return original_api(endpoint, *args, **kwargs)
+            # Give the 16.55 GB cold start four seconds per poll instead of one.
+            # The supervisor deadline and the model request contract stay fixed.
+            for _ in range(3):
+                try:
+                    response = original_api(endpoint, *args, **kwargs)
+                    if response.get("status") == "ok":
+                        return response
+                except (OSError, RuntimeError, http.client.HTTPException):
+                    pass
+                time.sleep(1)
+            return original_api(endpoint, *args, **kwargs)
+
+        colab_compare.api = health
         vm.api = partial(vm.api, timeout=600)
         colab_routed.api = vm.api
     vm.fetch = fetch
